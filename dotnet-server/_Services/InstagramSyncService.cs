@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace dotnet_server._Services;
 
-public class InstagramSyncService(AppDbContext db, InstagramClient instagram)
+public class InstagramSyncService(AppDbContext db, InstagramClient instagram, InstagramTokenService tokens)
 {
     private static readonly SemaphoreSlim Gate = new(1, 1);
 
@@ -13,8 +13,11 @@ public class InstagramSyncService(AppDbContext db, InstagramClient instagram)
         await Gate.WaitAsync(ct);
         try
         {
+            var token = await tokens.PrepareAsync(ct);
+            if (string.IsNullOrWhiteSpace(token))
+                throw new InvalidOperationException("Instagram is not configured.");
             // Fetch the complete batch first so an upstream failure preserves the last successful gallery.
-            var incoming = await instagram.FetchAsync(ct);
+            var incoming = await instagram.FetchAsync(token, ct);
             var existing = await db.InstagramMedia.ToDictionaryAsync(x => x.Id, ct);
             foreach (var item in incoming.DistinctBy(x => x.Id))
             {

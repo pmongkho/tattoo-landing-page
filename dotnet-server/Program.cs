@@ -71,11 +71,29 @@ builder.Services.AddScoped<ISquareDepositService, SquareDepositService>();
 builder.Services.AddHostedService<SquareDepositBackgroundService>();
 
 builder.Services.Configure<InstagramOptions>(builder.Configuration.GetSection("Instagram"));
+builder.Services.PostConfigure<InstagramOptions>(instagram =>
+{
+    if (string.IsNullOrWhiteSpace(instagram.AccessToken))
+    {
+        var alias = builder.Configuration["INSTAGRAM_ACCESS_TOKEN"];
+        if (!string.IsNullOrWhiteSpace(alias))
+            instagram.AccessToken = alias.Trim();
+    }
+    else
+    {
+        instagram.AccessToken = instagram.AccessToken.Trim();
+    }
+});
 builder.Services.AddHttpClient<InstagramClient>(client =>
 {
     client.BaseAddress = new Uri("https://graph.instagram.com/");
     client.Timeout = TimeSpan.FromSeconds(30);
-});
+})
+// Token refresh puts the secret in the query string. Do not follow redirects or log that URL.
+.ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
+builder.Logging.AddFilter("System.Net.Http.HttpClient.InstagramClient", LogLevel.Warning);
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddScoped<InstagramTokenService>();
 builder.Services.AddScoped<InstagramSyncService>();
 builder.Services.AddHostedService<InstagramSyncWorker>();
 

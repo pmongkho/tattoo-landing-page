@@ -12,16 +12,35 @@ namespace dotnet_server._Controllers;
 [Route("api/portfolio")]
 public class InstagramController(AppDbContext db, IOptions<InstagramOptions> options, InstagramSyncService sync) : ControllerBase
 {
+    public const int PublicGalleryLimit = 30;
+
     [HttpGet]
     public async Task<IActionResult> Get(CancellationToken ct)
     {
-        var items = await db.InstagramMedia.AsNoTracking()
-        .Where(x => x.Visible).OrderByDescending(x => x.Pinned).ThenBy(x => x.DisplayOrder)
-        .ThenByDescending(x => x.PublishedAt).ThenBy(x => x.Id)
-        .Select(x => new { x.Id, imageUrl = x.ThumbnailUrl ?? x.MediaUrl, x.MediaUrl, x.MediaType,
-            title = x.Caption == "" ? "Tattoo by Wo Hu" : x.Caption, x.Caption, x.Permalink, x.Pinned })
-        .ToListAsync(ct);
-        return Ok(new { enabled = !string.IsNullOrWhiteSpace(options.Value.AccessToken) || await db.InstagramMedia.AnyAsync(ct), items });
+        // Short browser cache. Instagram itself is only called by the background sync, not by visitors.
+        Response.Headers.CacheControl = "public, max-age=60";
+        if (string.IsNullOrWhiteSpace(options.Value.AccessToken))
+            return Ok(new { enabled = false, items = Array.Empty<object>() });
+
+        // Sort after loading. The synced gallery is a few hundred rows, and this keeps
+        // DateTimeOffset ordering portable across providers.
+        var rows = (await db.InstagramMedia.AsNoTracking().Where(x => x.Visible).ToListAsync(ct))
+            .OrderByDescending(x => x.Pinned).ThenBy(x => x.DisplayOrder)
+            .ThenByDescending(x => x.PublishedAt).ThenBy(x => x.Id)
+            .Take(PublicGalleryLimit)
+            .ToList();
+        var items = rows.Select(x => new
+        {
+            x.Id,
+            imageUrl = DisplayImage(x.MediaType, x.MediaUrl, x.ThumbnailUrl),
+            x.MediaType,
+            x.IsReel,
+            title = Title(x.Caption),
+            x.Caption,
+            x.Permalink,
+            x.Pinned
+        });
+        return Ok(new { enabled = rows.Count > 0, items });
     }
 
     [HttpGet("reels")]
@@ -69,4 +88,29 @@ public class InstagramController(AppDbContext db, IOptions<InstagramOptions> opt
     }
 
     public record GallerySettings(bool Visible, bool Pinned, int DisplayOrder);
+
+    // Video files are not used as <img> sources. Cover images and thumbnails are.
+    internal static string? DisplayImage(string mediaType, string mediaUrl, string? thumbnailUrl)
+    {
+        if (mediaType == "VIDEO") return ImageAddress(thumbnailUrl);
+        return ImageAddress(thumbnailUrl) ?? ImageAddress(mediaUrl);
+    }
+
+    private static string? ImageAddress(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url)) return null;
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != "https") return null;
+        var path = uri.AbsolutePath;
+        if (path.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase) ||
+            path.EndsWith(".mov", StringComparison.OrdinalIgnoreCase) ||
+            path.EndsWith(".webm", StringComparison.OrdinalIgnoreCase))
+            return null;
+        return url;
+    }
+
+    private static string Title(string caption)
+    {
+        var text = string.IsNullOrWhiteSpace(caption) ? "Tattoo by Wo Hu" : caption.Trim().Replace("\r", " ").Replace("\n", " ");
+        return text.Length <= 140 ? text : text[..137] + "...";
+    }
 }

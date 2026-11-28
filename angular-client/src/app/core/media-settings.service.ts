@@ -4,9 +4,10 @@ export type PortfolioItem = {
   id?: string;
   mediaUrl?: string;
   mediaType?: string;
+  isReel?: boolean;
   permalink?: string;
   pinned?: boolean;
-  imageUrl: string;
+  imageUrl?: string | null;
   title: string;
   caption: string;
 };

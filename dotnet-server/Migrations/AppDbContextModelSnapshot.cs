@@ -252,6 +252,33 @@ namespace dotnet_server.Migrations
                     b.ToTable("Consultations");
                 });
 
+            modelBuilder.Entity("dotnet_server._Models.InstagramCredential", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("AccessToken")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset?>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("LastAttemptAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("SeedToken")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("InstagramCredentials");
+                });
+
             modelBuilder.Entity("dotnet_server._Models.InstagramMedia", b =>
                 {
                     b.Property<string>("Id")
