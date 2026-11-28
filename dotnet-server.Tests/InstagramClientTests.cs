@@ -59,6 +59,35 @@ public class InstagramClientTests
     }
 
     [Fact]
+    public async Task RefreshEscapesTheTokenAndOmitsItFromErrors()
+    {
+        const string secret = "secret+token/&=";
+        var handler = new Handler("""{"access_token":"refreshed-token","token_type":"bearer","expires_in":5183944}""");
+        var refreshed = await Client(handler).RefreshAsync(secret, default);
+        Assert.Equal("refreshed-token", refreshed.AccessToken);
+        Assert.Equal(5183944, refreshed.ExpiresIn);
+        Assert.Equal("graph.instagram.com", handler.Hosts.Single());
+        Assert.Contains("grant_type=ig_refresh_token", handler.Paths.Single());
+        Assert.Contains("access_token=secret%2Btoken%2F%26%3D", handler.Paths.Single());
+        Assert.DoesNotContain(secret, handler.Paths.Single());
+        Assert.Equal("", handler.Auth.Single());
+
+        var failed = new Handler(secret) { Status = HttpStatusCode.BadRequest };
+        var error = await Assert.ThrowsAsync<HttpRequestException>(() => Client(failed).RefreshAsync(secret, default));
+        Assert.Contains("400", error.Message);
+        Assert.DoesNotContain(secret, error.ToString());
+    }
+
+    [Fact]
+    public async Task IncompleteRefreshDoesNotEchoTheResponse()
+    {
+        var handler = new Handler("""{"access_token":"partial-token"}""");
+        var error = await Assert.ThrowsAsync<HttpRequestException>(() => Client(handler).RefreshAsync("seed-token", default));
+        Assert.Equal("Instagram token refresh returned an incomplete response.", error.Message);
+        Assert.DoesNotContain("partial-token", error.ToString());
+    }
+
+    [Fact]
     public async Task MissingTokenMakesNoNetworkRequest()
     {
         var handler = new Handler();

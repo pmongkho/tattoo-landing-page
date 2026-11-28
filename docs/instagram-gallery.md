@@ -1,63 +1,94 @@
 # Instagram gallery setup
 
-The homepage displays your **10 newest visible Instagram Reels** in a responsive portrait video grid with native playback controls. There is no swipe gallery or photo fallback. Photo posts and videos inside carousels are excluded. Pinning and custom order do not affect this chronological feed. If fewer than 10 visible Reels are available in the synced window, all available Reels are shown.
+The homepage section **The Work** is a swipe gallery of up to 30 visible Instagram posts (pinned posts first, then newest). Photos display as photos. Each image inside a carousel is its own card and links back to the original post. Reels and other videos show Instagram's cover image, a play badge, and a link to the post. The video file is not embedded, because those URLs expire and are large.
 
-## Where to paste your token
+The footer and the gallery credit link to [@wohu.tattoo](https://instagram.com/wohu.tattoo). The Graph API returns media for the professional account that authorized the token. Create the token for **@wohu.tattoo**. This app does not look up a public profile by handle.
 
-This integration uses an **Instagram User access token**, not a Meta app ID or app secret. Use a Business or Creator Instagram account and a Meta developer app configured for **Instagram API with Instagram Login**, with the `instagram_business_basic` permission. Authorize your account and obtain a **long-lived** token using Meta's documented token exchange. App roles/tester acceptance and app review requirements depend on whether you connect your own account or other users' accounts. This implementation is for one server-configured account; it does not add an OAuth login screen.
+If the backend token is missing, no visible posts are cached, or `GET /api/portfolio` fails, the page keeps the built-in photos at `angular-client/src/assets/images/portfolio/tattoo-01.jpeg` through `tattoo-10.jpeg`. A saved browser-only portfolio in the media dashboard overrides those files on that browser only. A successful Instagram response replaces either set for everyone.
 
-Meta documentation: https://developers.facebook.com/docs/instagram-platform/instagram-api-with-instagram-login/
+## Account type and Meta app
 
-In your **backend host's environment settings** (for example Render → your API service → Environment), add:
+Use a **Business or Creator** Instagram account. Personal accounts are not supported. The Instagram Basic Display API was shut down in December 2024. This integration uses **Instagram API with Instagram Login** and the `instagram_business_basic` permission.
 
-| Name | Value |
-| --- | --- |
-| `Instagram__AccessToken` | Paste your long-lived Instagram User access token here |
-| `Instagram__ApiVersion` | `v22.0` (change to a supported Meta version when upgrading) |
-| `Instagram__SyncMinutes` | `30` (optional; minimum 5) |
+Official guide: https://developers.facebook.com/docs/instagram-platform/instagram-api-with-instagram-login/
 
-Set up your admin login using [Admin Identity setup](admin-authentication.md). **Do not paste your Instagram token into Angular, the media manager, Git, or chat.** Empty placeholders in `dotnet-server/appsettings.json` document configuration only; put real credentials in your host's secret/environment settings. Use HTTPS for deployed frontend and API traffic. Management requires an authenticated Identity administrator.
+1. In the Instagram app, switch the account to a professional account (Settings → Account type and tools).
+2. Open [Meta for Developers](https://developers.facebook.com/apps/) and create an app. Add the Instagram product and choose **API setup with Instagram login**.
+3. Add `instagram_business_basic`. While the app is in development, add the Instagram account as an Instagram tester and accept the invite in Instagram (Settings → Apps and websites / Website permissions).
+4. Authorize the account. Meta returns a short-lived user token. Exchange it for a long-lived token (about 60 days) with Meta's `ig_exchange_token` request. The app secret is used only for that one-time exchange on your machine.
+5. Some Meta dashboards can generate the user token from the Instagram API setup screen. Use the long-lived value, not a one-hour test token.
 
-For a local Bash session, enter the values without placing them in shell history:
+This server is configured for one account. There is no visitor-facing Instagram login.
+
+## Where to put the token
+
+Put the long-lived token on the **Render API service**. Do not add it to Vercel, Angular environment files, or Git.
+
+| Name | Where | Value |
+| --- | --- | --- |
+| `Instagram__AccessToken` | Render API | Long-lived Instagram user token. `INSTAGRAM_ACCESS_TOKEN` is used only when this one is empty. |
+| `Instagram__ApiVersion` | Render API | `v22.0`, or a newer supported Graph version |
+| `Instagram__SyncMinutes` | Render API | `30` (optional; minimum 5, maximum 1440) |
+| `API_BASE_URL` | Vercel, only if you override the built-in API URL | Render API origin, such as `https://tattoo-landing-page.onrender.com` |
+
+Empty values in `dotnet-server/appsettings.json` are placeholders. Real credentials belong in the host's environment settings. Restart or redeploy the API after changing them.
+
+For a local shell, enter the token without saving it in history:
 
 ```bash
 read -rsp 'Instagram access token: ' Instagram__AccessToken; echo
 export Instagram__AccessToken
 ```
 
-Run the backend from that same session, or restart/redeploy it after updating your host's environment settings. Environment variable configuration overrides the empty JSON placeholders. On this cloud machine, first source `/workspace/.setup-tools/env.sh`, then enter the token above. Restart only the API process you own so it inherits the new values.
+The API allows HTTPS calls to `graph.instagram.com`. Browsers load cover images from Instagram's CDN.
 
-## Apply the database migration
+## Database
 
-From the repository root, with the backend database connection configured:
+Cached posts live in `InstagramMedia`. The refreshed token lives in `InstagramCredentials` (one row). Neither table is returned with its secret: public and admin JSON never include the access token.
+
+Apply migrations before relying on sync:
 
 ```bash
 dotnet ef database update --project dotnet-server
 ```
 
-On this cloud machine, use the prepared tools and external build outputs to avoid modifying tracked bin/obj files:
+On Render you can set `Database__ApplyMigrations=true` for one deploy instead, then turn it off again if that is your usual process. See [Admin Identity setup](admin-authentication.md) for the admin login used by the media dashboard.
 
-```bash
-source /workspace/.setup-tools/env.sh
-dotnet build dotnet-server/dotnet-server.csproj --artifacts-path /workspace/.setup-tools/artifacts
-dotnet ef database update --project dotnet-server --no-build --msbuildprojectextensionspath /workspace/.setup-tools/artifacts/obj/dotnet-server
-```
+## Choose what is visible
 
-## Choose visible Reels
+1. Log in at `/admin/login`.
+2. Open `/admin/media`.
+3. Click **Sync Instagram now**. New posts default to visible.
+4. Clear **Visible** to hide a post, then click **Save post**. Saving keeps any pin or order already stored for that post.
+5. Refresh the landing page. The change is in PostgreSQL and applies to every visitor.
 
-1. Log in at `/admin/login` with your Identity admin email and password.
-2. Open your website's `/admin/media` page. The previous separate media admin key is no longer needed.
-3. Click **Sync Instagram now**, then use **Visible**, and click **Save post** for each edited Reel.
-4. Refresh the landing page. Changes are stored in PostgreSQL and shared by all visitors.
+Sync keeps visibility, pins, and order. It refreshes captions and media URLs. The background worker syncs at startup and then on `Instagram__SyncMinutes`. Manual sync is available to an Admin.
 
-New posts default to visible. After deploying the Reel-classification migration, run **Sync Instagram now** once to classify previously saved media; existing rows initially default to non-Reels. To unpublish a synced post, clear Visible. Sync preserves visibility, pins, and ordering. A successful sync refreshes captions and temporary media URLs. The background worker runs at startup and every 30 minutes by default. Manual sync is available through the protected dashboard.
+## Caching
+
+Visitors call `GET /api/portfolio` on the Render API. That endpoint reads PostgreSQL. It does not call Instagram. The response may be cached by the browser for 60 seconds. The worker is what calls Instagram, at the sync interval, so a normal page view does not spend the Graph API rate limit.
+
+Instagram CDN links inside the cache still expire. The next successful sync replaces them. If a cover image fails to load, that card shows the studio logo until the next sync.
+
+## Token refresh
+
+Long-lived tokens expire in about 60 days. Meta only refreshes a token that has not expired yet. This API does that with `GET https://graph.instagram.com/refresh_access_token?grant_type=ig_refresh_token`. The token is required in the query string for that one call. The API does not log that URL, does not follow redirects, and does not return the token to the browser. Media fetches send the token in the `Authorization` header instead of the URL.
+
+Refresh runs inside the sync job:
+
+- The first time a seed token is seen, the API tries to refresh it and records the expiry.
+- While expiry is unknown (for example the first refresh failed because the token was under 24 hours old), it tries again at most once a day.
+- Once expiry is known, it waits until the token is within 10 days of expiry, then tries at most every 6 hours.
+- The new token and expiry are saved in `InstagramCredentials`. Later syncs use that row, not the original environment value.
+- If you change `Instagram__AccessToken`, the API treats that as a new seed and switches to it.
+- If refresh fails, the previous token and the saved posts stay as they are.
+- If the token is already expired, refresh cannot recover it. Generate a new long-lived token and update the Render variable.
+
+Keep a single API instance. Two instances can refresh the same token at once. Do not delete the `InstagramCredentials` row unless you are about to paste a new token. A restored empty database still needs a valid seed in the environment.
 
 ## Reliability and limitations
 
-- Long-lived tokens expire (typically around 60 days). Refresh them through Meta's documented `refresh_access_token` flow while still valid, update `Instagram__AccessToken`, and restart/redeploy the backend. Automatic credential renewal is not implemented. Do not use an expiring short-lived test token for production.
-- Sync fetches up to 500 recent parent posts. Keep your curated gallery within that recent window; older cached URLs may expire. Carousel children returned by Meta are displayed as individual cards.
-- Saved posts are retained if upstream requests fail. They are not automatically removed when deleted from Instagram or when they fall outside the fetched window: hide them in the dashboard. Cached remote media can still fail if its URL expires before the next successful sync.
-- The homepage shows a loading state, an empty state, or an error state with a link to Instagram when appropriate. It does not substitute hardcoded photos.
-- Allow backend HTTPS access to `graph.instagram.com`; viewers' browsers also need access to Instagram's media CDN. Google Fonts networking is separate.
-- `GET /api/portfolio/reels` is public and returns at most 10 visible Reels, ordered by publication date descending. The older `GET /api/portfolio` remains available for compatibility. Management reads, updates, and sync require a bearer JWT for an Identity user in the `Admin` role. Instagram tokens are never returned by these endpoints.
-- This setup does not replace the hero video or avatar automatically.
+- Sync reads up to 500 recent parent posts. Keep the gallery inside that window. Posts that fall out of the window are not deleted automatically; hide them in the dashboard.
+- `GET /api/portfolio` is public and returns at most 30 visible posts. `GET /api/portfolio/reels` still returns at most 10 visible Reels for older clients. The homepage uses `/api/portfolio`.
+- Management routes and manual sync require an Admin bearer token. A missing token on manual sync returns 503 and does not change the cache. A failed sync returns 502 and leaves the saved gallery in place.
+- This does not replace the hero video or the avatar. Those stay as they are, including a browser-only avatar override from the media dashboard.

@@ -141,4 +141,34 @@ You can also set `DATABASE_URL` instead; the EF design-time factory supports bot
 
 ## Instagram portfolio gallery
 
-See [Instagram gallery setup](docs/instagram-gallery.md) for backend token configuration, syncing, and website visibility/pinning controls.
+The homepage section **The Work** shows recent posts from the connected Instagram account. Photos and images inside carousels are shown directly. Reels and videos use the cover image plus a link to the post on Instagram; the video file is not embedded. The public profile link on the site is [@wohu.tattoo](https://instagram.com/wohu.tattoo). The API reads whichever professional account authorized the token, so that token needs to be for **@wohu.tattoo**. Instagram does not allow loading a public profile by handle alone.
+
+Visitors never call Instagram and never receive the access token. The Render API syncs posts into PostgreSQL and the page reads that cache. If `Instagram__AccessToken` is missing, the cache is empty, or the gallery request fails, the page keeps the built-in photos in `angular-client/src/assets/images/portfolio/tattoo-01.jpeg` through `tattoo-10.jpeg`.
+
+### Account and Meta app
+
+1. The Instagram account must be **Professional** (Business or Creator). Personal accounts cannot use this API. The old Instagram Basic Display API was shut down in December 2024.
+2. Create an app at [Meta for Developers](https://developers.facebook.com/apps/) and add **Instagram API with Instagram Login**.
+3. Request the `instagram_business_basic` permission. In development mode, add the Instagram account as a tester and accept the invite in the Instagram app.
+4. Authorize the account and exchange the short-lived token for a **long-lived** user token (about 60 days). Meta's guide: https://developers.facebook.com/docs/instagram-platform/instagram-api-with-instagram-login/
+5. Paste only that long-lived token into the Render API environment. Do the app-secret exchange on your own machine. Do not put the token, the app secret, or a short-lived token in Angular, Vercel, Git, or chat.
+
+### Environment variables
+
+Set these on the **Render API service**, not on Vercel:
+
+| Name | Purpose |
+| --- | --- |
+| `Instagram__AccessToken` | Long-lived Instagram user token. `INSTAGRAM_ACCESS_TOKEN` is accepted when the first variable is empty. |
+| `Instagram__ApiVersion` | Graph API version. Default `v22.0`. |
+| `Instagram__SyncMinutes` | How often cached posts are refreshed. Default `30` (minimum 5). |
+
+Vercel only needs the existing frontend API address. It must not receive an Instagram token. Restart the Render API after changing variables.
+
+Apply the `InstagramTokenStore` migration so PostgreSQL can store cached posts and the refreshed token. On Render, set `Database__ApplyMigrations=true` for one deploy, or run `dotnet ef database update --project dotnet-server` against the Render database. Turn the one-time migration switch back off afterward if that is how you normally deploy.
+
+### Token refresh
+
+A long-lived token expires in about 60 days and can be refreshed only while it is still valid. On each sync the API refreshes it when there is no recorded expiry yet (at most once a day) and again when it is within 10 days of expiry (at most every 6 hours). The new token is stored in the Render PostgreSQL table `InstagramCredentials`. The environment variable stays the original seed: paste a new token there and the API switches to it. A failed refresh keeps the previous token and the saved posts. A fully expired token cannot be refreshed; create a new long-lived token and update `Instagram__AccessToken`. Run one API instance so two servers do not refresh the same token at the same time.
+
+Step-by-step setup, admin visibility controls, and limitations: [Instagram gallery setup](docs/instagram-gallery.md).

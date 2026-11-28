@@ -14,11 +14,18 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
     public DbSet<SquareWebhookEvent> SquareWebhookEvents => Set<SquareWebhookEvent>();
 
     public DbSet<InstagramMedia> InstagramMedia => Set<InstagramMedia>();
+    public DbSet<InstagramCredential> InstagramCredentials => Set<InstagramCredential>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
         builder.Entity<InstagramMedia>().Property(x => x.Id).HasMaxLength(100);
+        builder.Entity<InstagramCredential>(entity =>
+        {
+            entity.Property(x => x.Id).ValueGeneratedNever();
+            entity.Property(x => x.SeedToken).IsRequired();
+            entity.Property(x => x.AccessToken).IsRequired();
+        });
 
         builder.Entity<Consultation>(entity =>
         {

@@ -2,8 +2,8 @@
       <h1 class="text-2xl">Media Dashboard</h1>
 
       <section class="bg-zinc-900 p-4 rounded space-y-4">
-        <h2 class="text-xl">Instagram Reels</h2>
-        <p class="text-sm">Your 10 newest visible Reels appear on the homepage, newest first. Photos and carousel videos are excluded.</p>
+        <h2 class="text-xl">Instagram posts</h2>
+        <p class="text-sm">The homepage shows up to 30 visible posts. Photos and carousel images display in the gallery. Reels and videos use their cover image and link to the post. If Instagram is not configured, visitors see the built-in portfolio photos.</p>
         <p class="text-sm">You are signed in as an administrator. Keep the Instagram access token in backend environment settings.</p>
         <button (click)="loadInstagram()" [disabled]="instagramBusy" class="px-4 py-2 bg-white text-black rounded">Load gallery</button>
         <button (click)="syncInstagram()" [disabled]="instagramBusy" class="ml-2 px-4 py-2 border rounded">Sync Instagram now</button>
@@ -11,6 +11,7 @@
         <div *ngFor="let item of instagramItems" class="border border-zinc-700 p-3 space-y-2">
           <img *ngIf="item.thumbnailUrl || item.mediaType !== 'VIDEO'" [src]="item.thumbnailUrl || item.mediaUrl" [alt]="item.caption || 'Instagram media'" class="h-32 w-32 object-cover" loading="lazy" />
           <p class="truncate">{{ item.caption || 'Instagram post' }}</p>
+          <p class="text-xs uppercase tracking-wide text-zinc-400">{{ item.mediaType }}<span *ngIf="item.isReel"> · Reel</span></p>
           <label class="mr-4"><input type="checkbox" [(ngModel)]="item.visible" /> Visible</label>
           <button (click)="saveInstagram(item)" [disabled]="instagramBusy" class="ml-4 underline">Save post</button>
         </div>
@@ -35,7 +36,7 @@
 
       <div class="bg-zinc-900 p-4 rounded space-y-4">
         <h2 class="text-xl">Local fallback images</h2>
-        <p class="text-sm">Legacy browser-only photo settings. The homepage now displays synced Instagram Reels instead.</p>
+        <p class="text-sm">Browser-only stand-ins for the built-in photos on this device. Visitors see synced Instagram posts when the backend token is set, and the built-in photos otherwise.</p>
         <div *ngFor="let item of draft.portfolio; let i = index" class="grid md:grid-cols-3 gap-2 border border-zinc-700 p-3">
           <input [(ngModel)]="item.imageUrl" placeholder="Image URL" class="p-2 bg-black border border-zinc-700" />
           <input [(ngModel)]="item.title" placeholder="Title" class="p-2 bg-black border border-zinc-700" />
