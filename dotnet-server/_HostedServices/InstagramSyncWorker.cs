@@ -35,9 +35,9 @@ public class InstagramSyncWorker(IServiceScopeFactory scopes, IOptions<Instagram
                 {
                     logger.LogWarning("Instagram sync did not run: {Reason}", ex.Message);
                 }
-                catch
+                catch (Exception ex)
                 {
-                    logger.LogWarning("Instagram sync failed. The saved gallery was kept. Check the token, permissions, API version, and network access.");
+                    logger.LogWarning(ex, "Instagram sync failed. The saved gallery was kept. Check the token, permissions, API version, database migrations, and network access.");
                 }
             }
             await Task.Delay(TimeSpan.FromMinutes(Math.Clamp(options.Value.SyncMinutes, 5, 1440)), stoppingToken);

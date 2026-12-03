@@ -63,7 +63,23 @@ Keep a single API instance so two servers do not refresh the same token at once.
 
 Cached posts live in `InstagramMedia`. `InstagramCredentials` stores a refreshed Instagram Login token only. Public and admin JSON never include either secret.
 
-Migrations do **not** run on startup unless `Database__ApplyMigrations=true`. The committed default is `false`. Facebook Login does not read or write `InstagramCredentials`, so the `InstagramTokenStore` migration is not required for the Wo Hu Facebook setup. The cache still needs the earlier `InstagramMedia` table. If that table is already on the Render database, do not turn on automatic migrations for this change.
+Migrations do **not** run on startup unless `Database__ApplyMigrations=true`. The committed default is `false`.
+
+The production database `tattoo_landing_page` (`dpg-da3jb7r7uimc73anc3g0-a`) was created with EF migrations, not `EnsureCreated`. `__EFMigrationsHistory` contains only:
+
+- `20260507025210_InitialCreate`
+- `20260508014457_SquareIntegration`
+- `20261017151902_InstagramGallery`
+
+`InstagramMedia` therefore exists and has no `IsReel` column, which makes `GET /api/portfolio` fail until the later migrations run. These three are pending, and each only adds schema. None of them drops or rebuilds `Consultations`, `BookingDeposits`, `SquareWebhookEvents`, or `InstagramMedia`:
+
+- `20261017202343_InstagramReelClassification` adds `InstagramMedia."IsReel" boolean NOT NULL DEFAULT false`.
+- `20261017205539_AdminIdentity` creates the empty `AspNet*` identity tables.
+- `20261128154346_InstagramTokenStore` creates empty `InstagramCredentials`. Facebook Login does not use that table, but creating it is harmless.
+
+`20260508090000_AddSquareDepositTracking` is not in the EF chain (it has no migration designer), so `Migrate()` will not run it and will not try to recreate the Square tables.
+
+For this database, set `Database__ApplyMigrations=true` on the Render API for one deploy, confirm the history table lists `20261128154346_InstagramTokenStore`, then set the flag back to `false` or delete it. Do not leave it on.
 
 To apply pending migrations yourself:
 
@@ -92,7 +108,7 @@ Instagram CDN links inside the cache still expire. The next successful sync repl
 ## Reliability and limitations
 
 - Sync reads up to 500 recent parent posts. Keep the gallery inside that window. Posts that fall out of the window are not deleted automatically; hide them in the dashboard.
-- `GET /api/portfolio` is public and returns at most 30 visible posts. `GET /api/portfolio/reels` still returns at most 10 visible Reels for older clients. The homepage uses `/api/portfolio`.
+- `GET /api/portfolio` is public and returns at most 30 visible posts. A database error returns HTTP 200 with `enabled: false` and no items, so the homepage keeps the built-in photos. `GET /api/portfolio/reels` still returns at most 10 visible Reels for older clients, or an empty list if that query fails. The homepage uses `/api/portfolio`.
 - Management routes and manual sync require an Admin bearer token. A missing token on manual sync returns 503 and does not change the cache. A failed sync returns 502 and leaves the saved gallery in place.
 - Allow backend HTTPS access to `graph.facebook.com` in Facebook Login mode, and to `graph.instagram.com` in Instagram Login mode. Browsers load cover images from Instagram's CDN.
 - This does not replace the hero video or the avatar. Those stay as they are, including a browser-only avatar override from the media dashboard.

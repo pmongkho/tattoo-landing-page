@@ -10,49 +10,68 @@ namespace dotnet_server._Controllers;
 
 [ApiController]
 [Route("api/portfolio")]
-public class InstagramController(AppDbContext db, IOptions<InstagramOptions> options, InstagramSyncService sync) : ControllerBase
+public class InstagramController(AppDbContext db, IOptions<InstagramOptions> options, InstagramSyncService sync,
+    ILogger<InstagramController> logger) : ControllerBase
 {
     public const int PublicGalleryLimit = 30;
 
     [HttpGet]
     public async Task<IActionResult> Get(CancellationToken ct)
     {
-        // Short browser cache. Instagram itself is only called by the background sync, not by visitors.
-        Response.Headers.CacheControl = "public, max-age=60";
         if (string.IsNullOrWhiteSpace(options.Value.AccessToken))
-            return Ok(new { enabled = false, items = Array.Empty<object>() });
+            return EmptyGallery();
 
-        // Sort after loading. The synced gallery is a few hundred rows, and this keeps
-        // DateTimeOffset ordering portable across providers.
-        var rows = (await db.InstagramMedia.AsNoTracking().Where(x => x.Visible).ToListAsync(ct))
-            .OrderByDescending(x => x.Pinned).ThenBy(x => x.DisplayOrder)
-            .ThenByDescending(x => x.PublishedAt).ThenBy(x => x.Id)
-            .Take(PublicGalleryLimit)
-            .ToList();
-        var items = rows.Select(x => new
+        try
         {
-            x.Id,
-            imageUrl = DisplayImage(x.MediaType, x.MediaUrl, x.ThumbnailUrl),
-            x.MediaType,
-            x.IsReel,
-            title = Title(x.Caption),
-            x.Caption,
-            x.Permalink,
-            x.Pinned
-        });
-        return Ok(new { enabled = rows.Count > 0, items });
+            // Sort after loading. The synced gallery is a few hundred rows, and this keeps
+            // DateTimeOffset ordering portable across providers.
+            var rows = (await db.InstagramMedia.AsNoTracking().Where(x => x.Visible).ToListAsync(ct))
+                .OrderByDescending(x => x.Pinned).ThenBy(x => x.DisplayOrder)
+                .ThenByDescending(x => x.PublishedAt).ThenBy(x => x.Id)
+                .Take(PublicGalleryLimit)
+                .ToList();
+            var items = rows.Select(x => new
+            {
+                x.Id,
+                imageUrl = DisplayImage(x.MediaType, x.MediaUrl, x.ThumbnailUrl),
+                x.MediaType,
+                x.IsReel,
+                title = Title(x.Caption),
+                x.Caption,
+                x.Permalink,
+                x.Pinned
+            });
+            // Short browser cache. Instagram itself is only called by the background sync, not by visitors.
+            Response.Headers.CacheControl = "public, max-age=60";
+            return Ok(new { enabled = rows.Count > 0, items });
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Portfolio gallery could not be read. Returning an empty gallery so the site can show the built-in photos.");
+            return EmptyGallery();
+        }
     }
 
     [HttpGet("reels")]
     public async Task<IActionResult> Reels(CancellationToken ct)
     {
-        var items = await db.InstagramMedia.AsNoTracking()
-            .Where(x => x.Visible && x.IsReel && x.MediaType == "VIDEO")
-            .OrderByDescending(x => x.PublishedAt).ThenBy(x => x.Id).Take(10)
-            .Select(x => new { x.Id, imageUrl = x.ThumbnailUrl, x.MediaUrl,
-                title = x.Caption == "" ? "Reel by Wo Hu" : x.Caption, x.Permalink })
-            .ToListAsync(ct);
-        return Ok(items);
+        try
+        {
+            var items = await db.InstagramMedia.AsNoTracking()
+                .Where(x => x.Visible && x.IsReel && x.MediaType == "VIDEO")
+                .OrderByDescending(x => x.PublishedAt).ThenBy(x => x.Id).Take(10)
+                .Select(x => new { x.Id, imageUrl = x.ThumbnailUrl, x.MediaUrl,
+                    title = x.Caption == "" ? "Reel by Wo Hu" : x.Caption, x.Permalink })
+                .ToListAsync(ct);
+            return Ok(items);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Reels feed could not be read.");
+            return Ok(Array.Empty<object>());
+        }
     }
 
     [Authorize(Roles = "Admin")]
@@ -90,6 +109,12 @@ public class InstagramController(AppDbContext db, IOptions<InstagramOptions> opt
     }
 
     public record GallerySettings(bool Visible, bool Pinned, int DisplayOrder);
+
+    private IActionResult EmptyGallery()
+    {
+        Response.Headers.CacheControl = "no-store";
+        return Ok(new { enabled = false, items = Array.Empty<object>() });
+    }
 
     // Video files are not used as <img> sources. Cover images and thumbnails are.
     internal static string? DisplayImage(string mediaType, string mediaUrl, string? thumbnailUrl)
