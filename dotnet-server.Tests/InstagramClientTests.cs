@@ -53,7 +53,7 @@ public class InstagramClientTests
     public async Task UpstreamErrorsDoNotIncludeResponseBodyOrCredentials()
     {
         var handler = new Handler("private-test-token") { Status = HttpStatusCode.Unauthorized };
-        var error = await Assert.ThrowsAsync<HttpRequestException>(() => Client(handler).FetchAsync(default));
+        var error = await Assert.ThrowsAsync<InstagramGraphException>(() => Client(handler).FetchAsync(default));
         Assert.Contains("401", error.Message);
         Assert.DoesNotContain("private-test-token", error.ToString());
     }
@@ -73,7 +73,7 @@ public class InstagramClientTests
         Assert.Equal("", handler.Auth.Single());
 
         var failed = new Handler(secret) { Status = HttpStatusCode.BadRequest };
-        var error = await Assert.ThrowsAsync<HttpRequestException>(() => Client(failed).RefreshAsync(secret, default));
+        var error = await Assert.ThrowsAsync<InstagramGraphException>(() => Client(failed).RefreshAsync(secret, default));
         Assert.Contains("400", error.Message);
         Assert.DoesNotContain(secret, error.ToString());
     }
@@ -88,6 +88,78 @@ public class InstagramClientTests
     }
 
     [Fact]
+    public async Task FacebookLoginReadsTheBusinessAccountOnGraphFacebook()
+    {
+        const string pageToken = "page-access-token";
+        var handler = new Handler("""
+        {"data":[
+          {"id":"photo","media_type":"IMAGE","media_url":"https://cdn.example/photo.jpg","permalink":"https://www.instagram.com/p/photo/","timestamp":"2026-10-01T12:00:00+0000"},
+          {"id":"album","media_type":"CAROUSEL_ALBUM","permalink":"https://www.instagram.com/p/album/","timestamp":"2026-10-02T12:00:00+0000","children":{"data":[
+            {"id":"child","media_type":"IMAGE","media_url":"https://cdn.example/child.jpg"}]}}
+        ]}
+        """);
+        var items = await FacebookClient(handler, pageToken).FetchAsync(default);
+        Assert.Equal(2, items.Count);
+        Assert.Equal("child", items[1].Id);
+        Assert.Equal("https://www.instagram.com/p/album/", items[1].Permalink);
+        Assert.Equal("graph.facebook.com", handler.Hosts.Single());
+        Assert.StartsWith("/v27.0/17841436337009044/media?", handler.Paths.Single());
+        Assert.Contains("children{id,media_type,media_url,thumbnail_url}", Uri.UnescapeDataString(handler.Paths.Single()));
+        Assert.DoesNotContain(pageToken, handler.Paths.Single());
+        Assert.Equal("Bearer " + pageToken, handler.Auth.Single());
+    }
+
+    [Fact]
+    public async Task UserIdSelectsFacebookLoginWhenProviderIsUnset()
+    {
+        var handler = new Handler("""{"data":[]}""");
+        var client = new InstagramClient(new HttpClient(handler), Options.Create(new InstagramOptions
+        {
+            AccessToken = "page-access-token",
+            UserId = "17841436337009044"
+        }));
+        Assert.Empty(await client.FetchAsync(default));
+        Assert.Equal("graph.facebook.com", handler.Hosts.Single());
+    }
+
+    [Fact]
+    public async Task InstagramProviderStaysOnGraphInstagramWhenUserIdIsAlsoSet()
+    {
+        var handler = new Handler("""{"data":[]}""");
+        var client = new InstagramClient(new HttpClient(handler) { BaseAddress = new Uri("https://graph.instagram.com/") }, Options.Create(new InstagramOptions
+        {
+            AccessToken = "ig-token",
+            Provider = "instagram",
+            UserId = "17841436337009044"
+        }));
+        Assert.Empty(await client.FetchAsync(default));
+        Assert.Equal("graph.instagram.com", handler.Hosts.Single());
+        Assert.Contains("/me/media?", handler.Paths.Single());
+    }
+
+    [Fact]
+    public async Task FacebookModeRejectsAMissingUserIdWithoutARequest()
+    {
+        var handler = new Handler();
+        var client = FacebookClient(handler, "page-access-token", userId: "");
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => client.FetchAsync(default));
+        Assert.Contains("Instagram__UserId", error.Message);
+        Assert.Empty(handler.Paths);
+    }
+
+    [Fact]
+    public async Task InvalidPageTokenRecordsGraphCodeWithoutTheResponseBody()
+    {
+        const string secret = "page-token-secret";
+        var handler = new Handler("{\"error\":{\"message\":\"" + secret + "\",\"code\":190}}") { Status = HttpStatusCode.BadRequest };
+        var error = await Assert.ThrowsAsync<InstagramGraphException>(() => FacebookClient(handler, secret).FetchAsync(default));
+        Assert.Equal(HttpStatusCode.BadRequest, error.StatusCode);
+        Assert.Equal(190, error.GraphCode);
+        Assert.True(error.TokenRejected);
+        Assert.DoesNotContain(secret, error.ToString());
+    }
+
+    [Fact]
     public async Task MissingTokenMakesNoNetworkRequest()
     {
         var handler = new Handler();
@@ -98,6 +170,15 @@ public class InstagramClientTests
 
     private static InstagramClient Client(Handler handler) => new(new HttpClient(handler) { BaseAddress = new Uri("https://graph.instagram.com/") },
         Options.Create(new InstagramOptions { AccessToken = "private-test-token" }));
+
+    private static InstagramClient FacebookClient(Handler handler, string token, string userId = "17841436337009044") => new(new HttpClient(handler),
+        Options.Create(new InstagramOptions
+        {
+            AccessToken = token,
+            Provider = "facebook",
+            UserId = userId,
+            ApiVersion = InstagramOptions.CurrentApiVersion
+        }));
 
     private class Handler(params string[] replies) : HttpMessageHandler
     {

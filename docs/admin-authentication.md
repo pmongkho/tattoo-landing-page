@@ -71,6 +71,6 @@ On the prepared cloud machine use `--no-build --msbuildprojectextensionspath /wo
 - Angular posts `{ email, password }` to `POST /api/auth/login`; only users in `Admin` receive an expiring JWT.
 - The Angular interceptor sends bearer tokens only to this backend's protected admin/media endpoints, clears expired sessions, and redirects unauthorized sessions to login.
 - Consultation management, Instagram management/sync, and the Quo test-message endpoint require the `Admin` role. Public consultation submission and the public portfolio feed remain accessible.
-- `/admin/media` uses the same admin login; the previous `Instagram__AdminKey` setting is no longer used and can be removed. Keep `Instagram__AccessToken` on the server for Instagram syncing.
+- `/admin/media` uses the same admin login; the previous `Instagram__AdminKey` setting is no longer used and can be removed. Keep `Instagram__AccessToken` on the server for Instagram syncing. Facebook Login also needs `Instagram__Provider=facebook` and `Instagram__UserId`.
 - Five failed password attempts lock an account for 15 minutes. Login responses do not disclose whether an email exists or a user lacks the admin role.
 - Tokens expire after the configured lifetime (default two hours); there is no refresh-token or password-reset UI in this change. Password/role changes do not invalidate already-issued JWTs before expiry; rotate the signing key if you need to invalidate all tokens immediately.

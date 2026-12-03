@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using dotnet_server._Models;
@@ -7,9 +8,54 @@ namespace dotnet_server._Integrations;
 
 public class InstagramOptions
 {
+    public const string CurrentApiVersion = "v27.0";
+
     public string AccessToken { get; set; } = "";
-    public string ApiVersion { get; set; } = "v22.0";
+    public string ApiVersion { get; set; } = CurrentApiVersion;
     public int SyncMinutes { get; set; } = 30;
+    // "facebook" uses Instagram API with Facebook Login on graph.facebook.com.
+    // "instagram" uses Instagram API with Instagram Login on graph.instagram.com.
+    // Empty selects facebook when UserId is set, and instagram otherwise.
+    public string Provider { get; set; } = "";
+    public string UserId { get; set; } = "";
+
+    public bool UsesFacebookLogin()
+    {
+        var provider = Provider?.Trim() ?? "";
+        if (provider.Equals("facebook", StringComparison.OrdinalIgnoreCase)) return true;
+        if (provider.Equals("instagram", StringComparison.OrdinalIgnoreCase)) return false;
+        if (provider.Length == 0) return !string.IsNullOrWhiteSpace(UserId);
+        throw new InvalidOperationException("Instagram__Provider must be facebook or instagram.");
+    }
+}
+
+public sealed class InstagramGraphException : HttpRequestException
+{
+    public InstagramGraphException(int statusCode, int? graphCode)
+        : base($"Instagram returned HTTP {statusCode}.", null, (HttpStatusCode)statusCode)
+    {
+        GraphCode = graphCode;
+    }
+
+    public int? GraphCode { get; }
+    // 190 is the Graph OAuth error for an invalid or expired token. 102, 463, and 467 are session failures.
+    public bool TokenRejected => StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden || GraphCode is 102 or 190 or 463 or 467;
+
+    public static async Task<InstagramGraphException> FromResponseAsync(HttpResponseMessage response, CancellationToken ct)
+    {
+        int? code = null;
+        try
+        {
+            using var json = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
+            if (json.RootElement.TryGetProperty("error", out var error) &&
+                error.TryGetProperty("code", out var codeProperty) &&
+                codeProperty.TryGetInt32(out var parsed))
+                code = parsed;
+        }
+        catch (OperationCanceledException) { throw; }
+        catch { /* The body can echo the token. Keep only the numeric Graph code. */ }
+        return new InstagramGraphException((int)response.StatusCode, code);
+    }
 }
 
 public class InstagramClient(HttpClient http, IOptions<InstagramOptions> options)
@@ -21,15 +67,23 @@ public class InstagramClient(HttpClient http, IOptions<InstagramOptions> options
     {
         if (string.IsNullOrWhiteSpace(accessToken))
             throw new InvalidOperationException("Instagram is not configured.");
-        var version = options.Value.ApiVersion;
+        var version = options.Value.ApiVersion?.Trim() ?? "";
         if (!System.Text.RegularExpressions.Regex.IsMatch(version, @"^v\d+\.\d+$"))
             throw new InvalidOperationException("Invalid Instagram API version.");
+        var facebook = options.Value.UsesFacebookLogin();
+        var userId = options.Value.UserId?.Trim() ?? "";
+        if (facebook && !System.Text.RegularExpressions.Regex.IsMatch(userId, @"^\d{5,32}$"))
+            throw new InvalidOperationException("Instagram__UserId must be the numeric Instagram Business account id.");
+        const string fields = "id,caption,media_type,media_product_type,media_url,thumbnail_url,permalink,timestamp,children{id,media_type,media_url,thumbnail_url}";
         var result = new List<InstagramMedia>();
         string? after = null;
         // Bounded pagination: synchronize up to 500 recent posts. Never follow a remote next URL.
         for (var page = 0; page < 5; page++)
         {
-            var path = $"{version}/me/media?fields=id,caption,media_type,media_product_type,media_url,thumbnail_url,permalink,timestamp,children{{id,media_type,media_url,thumbnail_url}}&limit=100";
+            // Facebook Login reads /{ig-user-id}/media on graph.facebook.com. Page tokens are not discovered via me/accounts.
+            var path = facebook
+                ? $"https://graph.facebook.com/{version}/{userId}/media?fields={fields}&limit=100"
+                : $"{version}/me/media?fields={fields}&limit=100";
             if (after is not null) path += "&after=" + Uri.EscapeDataString(after);
             using var request = new HttpRequestMessage(HttpMethod.Get, path);
             // Bearer header keeps the token out of the URL, logs, and Referer.
@@ -37,7 +91,7 @@ public class InstagramClient(HttpClient http, IOptions<InstagramOptions> options
             using var response = await http.SendAsync(request, ct);
             // Do not log Meta response bodies or request URLs: they can contain credentials.
             if (!response.IsSuccessStatusCode)
-                throw new HttpRequestException($"Instagram returned HTTP {(int)response.StatusCode}.");
+                throw await InstagramGraphException.FromResponseAsync(response, ct);
             using var json = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
             foreach (var post in json.RootElement.GetProperty("data").EnumerateArray())
             {
@@ -81,7 +135,7 @@ public class InstagramClient(HttpClient http, IOptions<InstagramOptions> options
             using var request = new HttpRequestMessage(HttpMethod.Get, path);
             using var response = await http.SendAsync(request, ct);
             if (!response.IsSuccessStatusCode)
-                throw new HttpRequestException($"Instagram token refresh returned HTTP {(int)response.StatusCode}.");
+                throw await InstagramGraphException.FromResponseAsync(response, ct);
             using var json = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
             var token = json.RootElement.TryGetProperty("access_token", out var tokenProperty) ? tokenProperty.GetString() : null;
             var expires = json.RootElement.TryGetProperty("expires_in", out var expiresProperty) && expiresProperty.TryGetInt32(out var seconds) ? seconds : 0;

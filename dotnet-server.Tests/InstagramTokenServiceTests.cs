@@ -67,6 +67,38 @@ public class InstagramTokenServiceTests
     }
 
     [Fact]
+    public async Task FacebookPageTokenIsUsedAsIssuedAndIsNotStored()
+    {
+        await using var db = await FreshDb();
+        db.Context.InstagramCredentials.Add(new InstagramCredential
+        {
+            Id = InstagramCredential.SingletonId,
+            SeedToken = "old-instagram-token",
+            AccessToken = "refreshed-instagram-token",
+            UpdatedAt = DateTimeOffset.UtcNow
+        });
+        await db.Context.SaveChangesAsync();
+        var handler = new QueueHandler("""{"access_token":"should-not-be-used","expires_in":100}""");
+        var service = new InstagramTokenService(
+            db.Context,
+            new InstagramClient(new HttpClient(handler), Options.Create(new InstagramOptions())),
+            Options.Create(new InstagramOptions
+            {
+                AccessToken = "page-token",
+                Provider = "facebook",
+                UserId = "17841436337009044"
+            }),
+            NullLogger<InstagramTokenService>.Instance,
+            new ManualTimeProvider(DateTimeOffset.Parse("2026-12-03T00:00:00Z")));
+
+        Assert.Equal("page-token", await service.PrepareAsync(default));
+        Assert.Empty(handler.Paths);
+        var row = await db.Context.InstagramCredentials.SingleAsync();
+        Assert.Equal("refreshed-instagram-token", row.AccessToken);
+        Assert.Equal("old-instagram-token", row.SeedToken);
+    }
+
+    [Fact]
     public async Task MissingTokenMakesNoRequestAndIgnoresAStoredToken()
     {
         await using var db = await FreshDb();

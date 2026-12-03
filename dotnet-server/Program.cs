@@ -83,6 +83,11 @@ builder.Services.PostConfigure<InstagramOptions>(instagram =>
     {
         instagram.AccessToken = instagram.AccessToken.Trim();
     }
+    instagram.Provider = instagram.Provider?.Trim() ?? "";
+    instagram.UserId = instagram.UserId?.Trim() ?? "";
+    instagram.ApiVersion = string.IsNullOrWhiteSpace(instagram.ApiVersion)
+        ? InstagramOptions.CurrentApiVersion
+        : instagram.ApiVersion.Trim();
 });
 builder.Services.AddHttpClient<InstagramClient>(client =>
 {
