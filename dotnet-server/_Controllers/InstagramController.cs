@@ -81,7 +81,9 @@ public class InstagramController(AppDbContext db, IOptions<InstagramOptions> opt
     public async Task<IActionResult> Sync(CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(options.Value.AccessToken))
-            return Problem("Set Instagram__AccessToken on the backend, then restart it.", statusCode: 503);
+            return Problem(options.Value.UsesFacebookLogin()
+                ? "Set Instagram__AccessToken and Instagram__UserId on the backend, then restart it."
+                : "Set Instagram__AccessToken on the backend, then restart it.", statusCode: 503);
         try { return Ok(new { synced = await sync.SyncAsync(ct) }); }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch { return Problem("Instagram sync failed. Check the server token, permissions, API version and network access. Your saved gallery is unchanged.", statusCode: 502); }

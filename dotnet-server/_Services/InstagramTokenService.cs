@@ -23,6 +23,15 @@ public class InstagramTokenService(
         var configured = options.Value.AccessToken?.Trim() ?? "";
         if (configured.Length == 0) return null;
 
+        // A Page token from Instagram API with Facebook Login does not expire.
+        // Never exchange it at graph.instagram.com and never replace the environment value.
+        if (options.Value.UsesFacebookLogin())
+        {
+            if (!System.Text.RegularExpressions.Regex.IsMatch(options.Value.UserId?.Trim() ?? "", @"^\d{5,32}$"))
+                throw new InvalidOperationException("Instagram__UserId must be the numeric Instagram Business account id.");
+            return configured;
+        }
+
         var now = time.GetUtcNow();
         var row = await db.InstagramCredentials.FindAsync([InstagramCredential.SingletonId], ct);
         if (row is null || row.SeedToken != configured)

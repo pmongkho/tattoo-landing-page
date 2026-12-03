@@ -22,7 +22,7 @@ export class AdminMediaManagerComponent {
       next: result => {
         this.instagramItems = result.items;
         this.instagramConfigured = result.configured;
-        this.instagramMessage = result.configured ? 'Connected. Choose which posts to show.' : 'Set Instagram__AccessToken on your backend and restart it.';
+        this.instagramMessage = result.configured ? 'Connected. Choose which posts to show.' : 'Set Instagram__AccessToken on the backend. For Facebook Login also set Instagram__Provider to facebook and Instagram__UserId, then restart.';
         this.instagramBusy = false;
       },
       error: error => this.instagramError(error)

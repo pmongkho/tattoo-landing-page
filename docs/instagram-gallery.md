@@ -2,57 +2,76 @@
 
 The homepage section **The Work** is a swipe gallery of up to 30 visible Instagram posts (pinned posts first, then newest). Photos display as photos. Each image inside a carousel is its own card and links back to the original post. Reels and other videos show Instagram's cover image, a play badge, and a link to the post. The video file is not embedded, because those URLs expire and are large.
 
-The footer and the gallery credit link to [@wohu.tattoo](https://instagram.com/wohu.tattoo). The Graph API returns media for the professional account that authorized the token. Create the token for **@wohu.tattoo**. This app does not look up a public profile by handle.
+The footer links to [@wohu.tattoo](https://instagram.com/wohu.tattoo). The API does not look up a profile by handle. It reads the account selected by the server token.
 
 If the backend token is missing, no visible posts are cached, or `GET /api/portfolio` fails, the page keeps the built-in photos at `angular-client/src/assets/images/portfolio/tattoo-01.jpeg` through `tattoo-10.jpeg`. A saved browser-only portfolio in the media dashboard overrides those files on that browser only. A successful Instagram response replaces either set for everyone.
 
-## Account type and Meta app
+## Facebook Login (Wo Hu)
 
-Use a **Business or Creator** Instagram account. Personal accounts are not supported. The Instagram Basic Display API was shut down in December 2024. This integration uses **Instagram API with Instagram Login** and the `instagram_business_basic` permission.
+Use this mode. Meta would not connect the Wo Hu business portfolio to **Instagram API with Instagram Login** (new-device verification never starts, and that product requires a portfolio connection). **Instagram API with Facebook Login** issues a Page access token that can read the Instagram Business account through `graph.facebook.com`.
 
-Official guide: https://developers.facebook.com/docs/instagram-platform/instagram-api-with-instagram-login/
+The Facebook Page is owned by the business portfolio, so `GET /me/accounts` returns an empty list. The sync does not call `me/accounts`. It calls the Instagram user id directly:
 
-1. In the Instagram app, switch the account to a professional account (Settings → Account type and tools).
-2. Open [Meta for Developers](https://developers.facebook.com/apps/) and create an app. Add the Instagram product and choose **API setup with Instagram login**.
-3. Add `instagram_business_basic`. While the app is in development, add the Instagram account as an Instagram tester and accept the invite in Instagram (Settings → Apps and websites / Website permissions).
-4. Authorize the account. Meta returns a short-lived user token. Exchange it for a long-lived token (about 60 days) with Meta's `ig_exchange_token` request. The app secret is used only for that one-time exchange on your machine.
-5. Some Meta dashboards can generate the user token from the Instagram API setup screen. Use the long-lived value, not a one-hour test token.
+`GET https://graph.facebook.com/v27.0/17841436337009044/media?fields=id,caption,media_type,media_product_type,media_url,thumbnail_url,permalink,timestamp,children{id,media_type,media_url,thumbnail_url}`
 
-This server is configured for one account. There is no visitor-facing Instagram login.
+The token is sent as a Bearer header, not in the URL.
 
-## Where to put the token
+Known account ids:
 
-Put the long-lived token on the **Render API service**. Do not add it to Vercel, Angular environment files, or Git.
-
-| Name | Where | Value |
+| What | Value | Environment variable |
 | --- | --- | --- |
-| `Instagram__AccessToken` | Render API | Long-lived Instagram user token. `INSTAGRAM_ACCESS_TOKEN` is used only when this one is empty. |
-| `Instagram__ApiVersion` | Render API | `v22.0`, or a newer supported Graph version |
-| `Instagram__SyncMinutes` | Render API | `30` (optional; minimum 5, maximum 1440) |
-| `API_BASE_URL` | Vercel, only if you override the built-in API URL | Render API origin, such as `https://tattoo-landing-page.onrender.com` |
+| Instagram Business account (@wohu.tattoo) | `17841436337009044` | `Instagram__UserId` |
+| Facebook Page id (wohu.tattoo) | `698375506694543` | none |
 
-Empty values in `dotnet-server/appsettings.json` are placeholders. Real credentials belong in the host's environment settings. Restart or redeploy the API after changing them.
+The Page token's debugger expiry is **Never**. Scopes: `pages_show_list`, `instagram_basic`, `pages_read_engagement`, `public_profile`. Official reference: https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media
 
-For a local shell, enter the token without saving it in history:
+### Render API environment
 
-```bash
-read -rsp 'Instagram access token: ' Instagram__AccessToken; echo
-export Instagram__AccessToken
-```
+Set these on the Render API service only. Do not put the token on Vercel, in Angular, or in Git. Restart the API after saving.
 
-The API allows HTTPS calls to `graph.instagram.com`. Browsers load cover images from Instagram's CDN.
+| Name | Value |
+| --- | --- |
+| `Instagram__Provider` | `facebook` |
+| `Instagram__UserId` | `17841436337009044` |
+| `Instagram__AccessToken` | The Page access token. `INSTAGRAM_ACCESS_TOKEN` is used only when this variable is empty. |
+| `Instagram__ApiVersion` | `v27.0` |
+| `Instagram__SyncMinutes` | `30` (optional; minimum 5, maximum 1440) |
+
+A blank `Instagram__Provider` with `Instagram__UserId` set also selects Facebook Login. `Instagram__Provider=instagram` forces Instagram Login even if a user id is present.
+
+Facebook Login does not call `https://graph.instagram.com/refresh_access_token` and does not write the token into `InstagramCredentials`. The environment value stays the token that is sent to Graph. When Meta rejects it (HTTP 401 or 403, or Graph error 190, 102, 463, or 467), the log names the HTTP status, the Graph error code, and the Instagram user id. The saved posts stay. The homepage keeps showing those posts, or the 10 built-in photos when the cache is empty. Create a new Page token and update `Instagram__AccessToken`.
+
+## Instagram Login
+
+This mode remains available for an app that can use **Instagram API with Instagram Login** and the `instagram_business_basic` permission. It calls `https://graph.instagram.com/v27.0/me/media` with a long-lived Instagram user token.
+
+Leave `Instagram__Provider` empty and leave `Instagram__UserId` empty, or set `Instagram__Provider=instagram`. Set `Instagram__AccessToken` to the long-lived user token. Guide: https://developers.facebook.com/docs/instagram-platform/instagram-api-with-instagram-login/
+
+Long-lived Instagram user tokens expire in about 60 days. This mode refreshes them with `GET https://graph.instagram.com/refresh_access_token?grant_type=ig_refresh_token` while they are still valid. The token is in that query string for that one call. The API does not log the URL, does not follow redirects, and does not return the token to the browser. The replacement is stored in `InstagramCredentials`. The environment variable remains the seed: change it and the API switches to the new token.
+
+Refresh runs inside sync:
+
+- The first time a seed token is seen, the API tries to refresh it and records the expiry.
+- While expiry is unknown, it tries again at most once a day.
+- Once expiry is known, it waits until the token is within 10 days of expiry, then tries at most every 6 hours.
+- A failed refresh keeps the previous token and the saved posts.
+- A fully expired token cannot be refreshed. Generate a new long-lived token and update `Instagram__AccessToken`.
+
+Keep a single API instance so two servers do not refresh the same token at once. This refresh path is skipped entirely in Facebook Login mode.
 
 ## Database
 
-Cached posts live in `InstagramMedia`. The refreshed token lives in `InstagramCredentials` (one row). Neither table is returned with its secret: public and admin JSON never include the access token.
+Cached posts live in `InstagramMedia`. `InstagramCredentials` stores a refreshed Instagram Login token only. Public and admin JSON never include either secret.
 
-Apply migrations before relying on sync:
+Migrations do **not** run on startup unless `Database__ApplyMigrations=true`. The committed default is `false`. Facebook Login does not read or write `InstagramCredentials`, so the `InstagramTokenStore` migration is not required for the Wo Hu Facebook setup. The cache still needs the earlier `InstagramMedia` table. If that table is already on the Render database, do not turn on automatic migrations for this change.
+
+To apply pending migrations yourself:
 
 ```bash
 dotnet ef database update --project dotnet-server
 ```
 
-On Render you can set `Database__ApplyMigrations=true` for one deploy instead, then turn it off again if that is your usual process. See [Admin Identity setup](admin-authentication.md) for the admin login used by the media dashboard.
+On Render, `Database__ApplyMigrations=true` for one deploy does the same thing. Turn it off again afterward if that is your usual process.
 
 ## Choose what is visible
 
@@ -66,29 +85,14 @@ Sync keeps visibility, pins, and order. It refreshes captions and media URLs. Th
 
 ## Caching
 
-Visitors call `GET /api/portfolio` on the Render API. That endpoint reads PostgreSQL. It does not call Instagram. The response may be cached by the browser for 60 seconds. The worker is what calls Instagram, at the sync interval, so a normal page view does not spend the Graph API rate limit.
+Visitors call `GET /api/portfolio` on the Render API. That endpoint reads PostgreSQL. It does not call Meta. The response may be cached by the browser for 60 seconds. The worker calls Graph at the sync interval.
 
 Instagram CDN links inside the cache still expire. The next successful sync replaces them. If a cover image fails to load, that card shows the studio logo until the next sync.
-
-## Token refresh
-
-Long-lived tokens expire in about 60 days. Meta only refreshes a token that has not expired yet. This API does that with `GET https://graph.instagram.com/refresh_access_token?grant_type=ig_refresh_token`. The token is required in the query string for that one call. The API does not log that URL, does not follow redirects, and does not return the token to the browser. Media fetches send the token in the `Authorization` header instead of the URL.
-
-Refresh runs inside the sync job:
-
-- The first time a seed token is seen, the API tries to refresh it and records the expiry.
-- While expiry is unknown (for example the first refresh failed because the token was under 24 hours old), it tries again at most once a day.
-- Once expiry is known, it waits until the token is within 10 days of expiry, then tries at most every 6 hours.
-- The new token and expiry are saved in `InstagramCredentials`. Later syncs use that row, not the original environment value.
-- If you change `Instagram__AccessToken`, the API treats that as a new seed and switches to it.
-- If refresh fails, the previous token and the saved posts stay as they are.
-- If the token is already expired, refresh cannot recover it. Generate a new long-lived token and update the Render variable.
-
-Keep a single API instance. Two instances can refresh the same token at once. Do not delete the `InstagramCredentials` row unless you are about to paste a new token. A restored empty database still needs a valid seed in the environment.
 
 ## Reliability and limitations
 
 - Sync reads up to 500 recent parent posts. Keep the gallery inside that window. Posts that fall out of the window are not deleted automatically; hide them in the dashboard.
 - `GET /api/portfolio` is public and returns at most 30 visible posts. `GET /api/portfolio/reels` still returns at most 10 visible Reels for older clients. The homepage uses `/api/portfolio`.
 - Management routes and manual sync require an Admin bearer token. A missing token on manual sync returns 503 and does not change the cache. A failed sync returns 502 and leaves the saved gallery in place.
+- Allow backend HTTPS access to `graph.facebook.com` in Facebook Login mode, and to `graph.instagram.com` in Instagram Login mode. Browsers load cover images from Instagram's CDN.
 - This does not replace the hero video or the avatar. Those stay as they are, including a browser-only avatar override from the media dashboard.

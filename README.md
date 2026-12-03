@@ -141,34 +141,30 @@ You can also set `DATABASE_URL` instead; the EF design-time factory supports bot
 
 ## Instagram portfolio gallery
 
-The homepage section **The Work** shows recent posts from the connected Instagram account. Photos and images inside carousels are shown directly. Reels and videos use the cover image plus a link to the post on Instagram; the video file is not embedded. The public profile link on the site is [@wohu.tattoo](https://instagram.com/wohu.tattoo). The API reads whichever professional account authorized the token, so that token needs to be for **@wohu.tattoo**. Instagram does not allow loading a public profile by handle alone.
+The homepage section **The Work** shows recent posts from [@wohu.tattoo](https://instagram.com/wohu.tattoo). Photos and carousel images display directly. Reels and videos use the cover image plus a link to the post. Visitors read a PostgreSQL cache on the Render API. They never receive the token and never call Meta. If the token is missing, the cache is empty, or the gallery request fails, the page keeps `angular-client/src/assets/images/portfolio/tattoo-01.jpeg` through `tattoo-10.jpeg`.
 
-Visitors never call Instagram and never receive the access token. The Render API syncs posts into PostgreSQL and the page reads that cache. If `Instagram__AccessToken` is missing, the cache is empty, or the gallery request fails, the page keeps the built-in photos in `angular-client/src/assets/images/portfolio/tattoo-01.jpeg` through `tattoo-10.jpeg`.
+Wo Hu uses **Instagram API with Facebook Login** (`graph.facebook.com`). The business portfolio cannot be attached with Instagram Login, and that route is not required. The Page is owned by the portfolio, so `me/accounts` is empty and is not used. Sync calls the Instagram Business account id directly.
 
-### Account and Meta app
+### Render environment (Facebook Login)
 
-1. The Instagram account must be **Professional** (Business or Creator). Personal accounts cannot use this API. The old Instagram Basic Display API was shut down in December 2024.
-2. Create an app at [Meta for Developers](https://developers.facebook.com/apps/) and add **Instagram API with Instagram Login**.
-3. Request the `instagram_business_basic` permission. In development mode, add the Instagram account as a tester and accept the invite in the Instagram app.
-4. Authorize the account and exchange the short-lived token for a **long-lived** user token (about 60 days). Meta's guide: https://developers.facebook.com/docs/instagram-platform/instagram-api-with-instagram-login/
-5. Paste only that long-lived token into the Render API environment. Do the app-secret exchange on your own machine. Do not put the token, the app secret, or a short-lived token in Angular, Vercel, Git, or chat.
+Set these on the **Render API service**, not on Vercel. Restart the API after saving them.
 
-### Environment variables
-
-Set these on the **Render API service**, not on Vercel:
-
-| Name | Purpose |
+| Name | Value |
 | --- | --- |
-| `Instagram__AccessToken` | Long-lived Instagram user token. `INSTAGRAM_ACCESS_TOKEN` is accepted when the first variable is empty. |
-| `Instagram__ApiVersion` | Graph API version. Default `v22.0`. |
-| `Instagram__SyncMinutes` | How often cached posts are refreshed. Default `30` (minimum 5). |
+| `Instagram__Provider` | `facebook` |
+| `Instagram__UserId` | `17841436337009044` |
+| `Instagram__AccessToken` | The Page access token (debugger expiry: Never). Do not paste it into Git, Vercel, or chat. `INSTAGRAM_ACCESS_TOKEN` is accepted only when this variable is empty. |
+| `Instagram__ApiVersion` | `v27.0` |
+| `Instagram__SyncMinutes` | `30` (optional) |
 
-Vercel only needs the existing frontend API address. It must not receive an Instagram token. Restart the Render API after changing variables.
+The Facebook Page id `698375506694543` is not an environment variable. The scopes on the token are `pages_show_list`, `instagram_basic`, `pages_read_engagement`, and `public_profile`.
 
-Apply the `InstagramTokenStore` migration so PostgreSQL can store cached posts and the refreshed token. On Render, set `Database__ApplyMigrations=true` for one deploy, or run `dotnet ef database update --project dotnet-server` against the Render database. Turn the one-time migration switch back off afterward if that is how you normally deploy.
+`Instagram__Provider=facebook`, or a blank provider with `Instagram__UserId` set, selects this mode. The API then requests `https://graph.facebook.com/v27.0/17841436337009044/media`, including carousel `children{id,media_type,media_url,thumbnail_url}`. A Page token does not expire, so this mode does not call `graph.instagram.com/refresh_access_token` and does not replace the environment token. If Meta rejects the token, the API logs the HTTP status and Graph error code, leaves the saved posts in place, and the homepage keeps those posts or the built-in photos when the cache is empty.
 
-### Token refresh
+Migrations do not run on startup unless `Database__ApplyMigrations=true`. That switch defaults to false. Facebook Login does not use the `InstagramCredentials` table from the `InstagramTokenStore` migration, so that migration is not required for this setup. Caching still uses the earlier `InstagramMedia` table.
 
-A long-lived token expires in about 60 days and can be refreshed only while it is still valid. On each sync the API refreshes it when there is no recorded expiry yet (at most once a day) and again when it is within 10 days of expiry (at most every 6 hours). The new token is stored in the Render PostgreSQL table `InstagramCredentials`. The environment variable stays the original seed: paste a new token there and the API switches to it. A failed refresh keeps the previous token and the saved posts. A fully expired token cannot be refreshed; create a new long-lived token and update `Instagram__AccessToken`. Run one API instance so two servers do not refresh the same token at the same time.
+### Instagram Login mode
 
-Step-by-step setup, admin visibility controls, and limitations: [Instagram gallery setup](docs/instagram-gallery.md).
+Leave `Instagram__Provider` unset or set it to `instagram`, and do not set `Instagram__UserId`, to use **Instagram API with Instagram Login** on `graph.instagram.com`. That mode expects a long-lived user token and refreshes it about every 60 days into `InstagramCredentials`. It needs the `InstagramTokenStore` migration. A business portfolio that Meta will not connect cannot use this mode.
+
+Full steps for both modes: [Instagram gallery setup](docs/instagram-gallery.md).
