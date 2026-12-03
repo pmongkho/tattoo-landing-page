@@ -7,6 +7,9 @@ public class InstagramMedia
     public string? ThumbnailUrl { get; set; }
     public string MediaType { get; set; } = "IMAGE";
     public bool IsReel { get; set; }
+    public bool IsPortrait { get; set; }
+    // null follows the automatic portrait classification. True or false is the admin's choice.
+    public bool? PortraitOverride { get; set; }
     public string Caption { get; set; } = "";
     public string Permalink { get; set; } = "";
     public DateTimeOffset PublishedAt { get; set; }

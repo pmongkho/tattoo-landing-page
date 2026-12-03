@@ -15,6 +15,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
 
     public DbSet<InstagramMedia> InstagramMedia => Set<InstagramMedia>();
     public DbSet<InstagramCredential> InstagramCredentials => Set<InstagramCredential>();
+    public DbSet<InstagramProfile> InstagramProfiles => Set<InstagramProfile>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -25,6 +26,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
             entity.Property(x => x.Id).ValueGeneratedNever();
             entity.Property(x => x.SeedToken).IsRequired();
             entity.Property(x => x.AccessToken).IsRequired();
+        });
+        builder.Entity<InstagramProfile>(entity =>
+        {
+            entity.Property(x => x.Id).ValueGeneratedNever();
+            entity.Property(x => x.Image).IsRequired();
+            entity.Property(x => x.ContentType).HasMaxLength(80);
         });
 
         builder.Entity<Consultation>(entity =>

@@ -45,6 +45,16 @@ export class AdminMediaManagerComponent {
     });
   }
 
+  portraitChoice(item: InstagramAdminItem): string {
+    if (item.portraitOverride === true) return 'yes'
+    if (item.portraitOverride === false) return 'no'
+    return 'auto'
+  }
+
+  setPortraitChoice(item: InstagramAdminItem, choice: string): void {
+    item.portraitOverride = choice === 'yes' ? true : choice === 'no' ? false : null
+  }
+
   private instagramError(error: { status: number; error?: { detail?: string } }): void {
     this.instagramBusy = false;
     this.instagramMessage = error.status === 401

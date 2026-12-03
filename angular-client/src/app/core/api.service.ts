@@ -20,7 +20,7 @@ export class ApiService {
   }
   updateInstagramMedia(item: InstagramAdminItem) {
     return this.http.patch(`${this.api}/portfolio/manage/${encodeURIComponent(item.id)}`, {
-      visible: item.visible, pinned: item.pinned, displayOrder: item.displayOrder
+      visible: item.visible, pinned: item.pinned, displayOrder: item.displayOrder, portraitOverride: item.portraitOverride
     });
   }
 
@@ -48,6 +48,8 @@ export interface InstagramAdminItem {
   permalink: string;
   visible: boolean;
   pinned: boolean;
+  isPortrait: boolean;
+  portraitOverride: boolean | null;
   displayOrder: number;
   syncedAt: string;
 }

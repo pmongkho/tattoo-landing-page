@@ -1,10 +1,12 @@
 using dotnet_server._Data;
 using dotnet_server._Integrations;
+using dotnet_server._Models;
 using Microsoft.EntityFrameworkCore;
 
 namespace dotnet_server._Services;
 
-public class InstagramSyncService(AppDbContext db, InstagramClient instagram, InstagramTokenService tokens)
+public class InstagramSyncService(AppDbContext db, InstagramClient instagram, InstagramTokenService tokens,
+    ILogger<InstagramSyncService> logger)
 {
     private static readonly SemaphoreSlim Gate = new(1, 1);
 
@@ -33,13 +35,39 @@ public class InstagramSyncService(AppDbContext db, InstagramClient instagram, In
                 saved.Permalink = item.Permalink;
                 saved.MediaType = item.MediaType;
                 saved.IsReel = item.IsReel;
+                saved.IsPortrait = item.IsPortrait;
                 saved.PublishedAt = item.PublishedAt;
                 saved.SyncedAt = DateTimeOffset.UtcNow;
-                // Preserve website visibility, pinning, and order across syncs.
+                // Preserve visibility, the feature flag, portrait override, and order across syncs.
             }
             await db.SaveChangesAsync(ct);
+            await SaveProfilePictureAsync(token, ct);
             return incoming.Count;
         }
         finally { Gate.Release(); }
+    }
+
+    private async Task SaveProfilePictureAsync(string token, CancellationToken ct)
+    {
+        try
+        {
+            var picture = await instagram.FetchProfilePictureAsync(token, ct);
+            if (picture is null) return;
+            var row = await db.InstagramProfiles.FindAsync([InstagramProfile.SingletonId], ct);
+            if (row is null)
+            {
+                row = new InstagramProfile { Id = InstagramProfile.SingletonId };
+                db.InstagramProfiles.Add(row);
+            }
+            row.Image = picture.Value.Bytes;
+            row.ContentType = picture.Value.ContentType;
+            row.UpdatedAt = DateTimeOffset.UtcNow;
+            await db.SaveChangesAsync(ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Instagram profile picture was not updated. The previous picture was kept.");
+        }
     }
 }
