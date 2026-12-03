@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using dotnet_server._Data;
@@ -92,6 +93,29 @@ public class InstagramPortfolioTests : IAsyncLifetime
         }
 
         var portfolio = await http.GetFromJsonAsync<PortfolioResponse>("/api/portfolio");
+        Assert.NotNull(portfolio);
+        Assert.False(portfolio.Enabled);
+        Assert.Empty(portfolio.Items);
+    }
+
+    [Fact]
+    public async Task DatabaseErrorReturnsEmptyGalleryInsteadOfFailing()
+    {
+        await using var broken = new PortfolioApp("configured-token");
+        using var http = broken.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
+        using (var scope = broken.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            await db.Database.EnsureCreatedAsync();
+            await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"InstagramMedia\" DROP COLUMN \"IsReel\"");
+        }
+
+        var response = await http.GetAsync("/api/portfolio");
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("no-store", response.Headers.CacheControl!.ToString());
+        Assert.DoesNotContain("IsReel", body);
+        var portfolio = JsonSerializer.Deserialize<PortfolioResponse>(body, new JsonSerializerOptions(JsonSerializerDefaults.Web));
         Assert.NotNull(portfolio);
         Assert.False(portfolio.Enabled);
         Assert.Empty(portfolio.Items);
