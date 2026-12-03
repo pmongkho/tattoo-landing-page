@@ -36,15 +36,44 @@ public class InstagramSyncService(AppDbContext db, InstagramClient instagram, In
                 saved.MediaType = item.MediaType;
                 saved.IsReel = item.IsReel;
                 saved.IsPortrait = item.IsPortrait;
+                saved.LikeCount = item.LikeCount;
                 saved.PublishedAt = item.PublishedAt;
                 saved.SyncedAt = DateTimeOffset.UtcNow;
                 // Preserve visibility, the feature flag, portrait override, and order across syncs.
             }
             await db.SaveChangesAsync(ct);
+            await SaveViewCountsAsync(token, ct);
             await SaveProfilePictureAsync(token, ct);
             return incoming.Count;
         }
         finally { Gate.Release(); }
+    }
+
+    private async Task SaveViewCountsAsync(string token, CancellationToken ct)
+    {
+        var candidates = await db.InstagramMedia.Where(x => x.Visible).ToListAsync(ct);
+        var shown = candidates.Where(x => x.Pinned || (x.PortraitOverride ?? x.IsPortrait))
+            .OrderByDescending(x => x.Pinned).ThenByDescending(x => x.PublishedAt).Take(30);
+        foreach (var item in shown)
+        {
+            try
+            {
+                var views = await instagram.TryGetViewsAsync(token, item.Id, ct);
+                if (views.Denied)
+                {
+                    logger.LogWarning("Instagram view counts need the instagram_manage_insights permission. Like counts are shown when Instagram returns them.");
+                    return;
+                }
+                if (views.Value is int count) item.ViewCount = count;
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "Instagram view counts were not updated.");
+                return;
+            }
+        }
+        await db.SaveChangesAsync(ct);
     }
 
     private async Task SaveProfilePictureAsync(string token, CancellationToken ct)
