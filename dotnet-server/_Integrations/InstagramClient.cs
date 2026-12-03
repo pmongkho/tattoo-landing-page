@@ -128,7 +128,7 @@ public class InstagramClient(HttpClient http, IOptions<InstagramOptions> options
             }
             cover ??= thumb;
             if (string.IsNullOrEmpty(id) || cover is null || !IsHttps(cover)) return;
-            result.Add(new InstagramMedia { Id = id, MediaUrl = cover!, ThumbnailUrl = thumb,
+            result.Add(new InstagramMedia { Id = id, MediaUrl = cover, ThumbnailUrl = cover == thumb ? thumb : null,
                 MediaType = "CAROUSEL_ALBUM", IsPortrait = PortraitClassifier.IsPortrait(caption, altText),
                 LikeCount = likes, Caption = caption, Permalink = IsHttps(permalink) ? permalink : "", PublishedAt = published });
         }

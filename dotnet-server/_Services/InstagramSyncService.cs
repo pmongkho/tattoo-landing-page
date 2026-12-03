@@ -52,8 +52,7 @@ public class InstagramSyncService(AppDbContext db, InstagramClient instagram, In
     private async Task SaveViewCountsAsync(string token, CancellationToken ct)
     {
         var candidates = await db.InstagramMedia.Where(x => x.Visible).ToListAsync(ct);
-        var shown = candidates.Where(x => x.Pinned || (x.PortraitOverride ?? x.IsPortrait))
-            .OrderByDescending(x => x.Pinned).ThenByDescending(x => x.PublishedAt).Take(30);
+        var shown = candidates.OrderByDescending(x => x.Pinned).ThenByDescending(x => x.PublishedAt).Take(60);
         foreach (var item in shown)
         {
             try
