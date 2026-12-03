@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using dotnet_server._Models;
+using dotnet_server._Services;
 using Microsoft.Extensions.Options;
 
 namespace dotnet_server._Integrations;
@@ -74,7 +75,7 @@ public class InstagramClient(HttpClient http, IOptions<InstagramOptions> options
         var userId = options.Value.UserId?.Trim() ?? "";
         if (facebook && !System.Text.RegularExpressions.Regex.IsMatch(userId, @"^\d{5,32}$"))
             throw new InvalidOperationException("Instagram__UserId must be the numeric Instagram Business account id.");
-        const string fields = "id,caption,media_type,media_product_type,media_url,thumbnail_url,permalink,timestamp,children{id,media_type,media_url,thumbnail_url}";
+        const string fields = "id,caption,alt_text,media_type,media_product_type,media_url,thumbnail_url,permalink,timestamp,children{id,media_type,media_url,thumbnail_url}";
         var result = new List<InstagramMedia>();
         string? after = null;
         // Bounded pagination: synchronize up to 500 recent posts. Never follow a remote next URL.
@@ -96,12 +97,13 @@ public class InstagramClient(HttpClient http, IOptions<InstagramOptions> options
             foreach (var post in json.RootElement.GetProperty("data").EnumerateArray())
             {
                 var caption = Text(post, "caption");
+                var altText = Text(post, "alt_text");
                 var permalink = Text(post, "permalink");
                 var published = DateTimeOffset.Parse(Text(post, "timestamp"), System.Globalization.CultureInfo.InvariantCulture);
                 if (Text(post, "media_type") == "CAROUSEL_ALBUM" && post.TryGetProperty("children", out var children))
                     foreach (var child in children.GetProperty("data").EnumerateArray())
-                        Add(child, caption, permalink, published);
-                else Add(post, caption, permalink, published, Text(post, "media_product_type") == "REELS");
+                        Add(child, caption, altText, permalink, published);
+                else Add(post, caption, altText, permalink, published, Text(post, "media_product_type") == "REELS");
             }
             after = null;
             if (json.RootElement.TryGetProperty("paging", out var paging) && paging.TryGetProperty("next", out _) &&
@@ -111,17 +113,64 @@ public class InstagramClient(HttpClient http, IOptions<InstagramOptions> options
         }
         return result;
 
-        void Add(JsonElement media, string caption, string permalink, DateTimeOffset published, bool isReel = false)
+        void Add(JsonElement media, string caption, string altText, string permalink, DateTimeOffset published, bool isReel = false)
         {
             var url = Text(media, "media_url");
             var id = Text(media, "id");
             if (string.IsNullOrEmpty(id) || !IsHttps(url)) return;
             var thumbnail = Text(media, "thumbnail_url");
+            var childAlt = Text(media, "alt_text");
             result.Add(new InstagramMedia { Id = id, MediaUrl = url,
                 ThumbnailUrl = IsHttps(thumbnail) ? thumbnail : null,
-                IsReel = isReel, MediaType = Text(media, "media_type"), Caption = caption,
+                IsReel = isReel, IsPortrait = PortraitClassifier.IsPortrait(caption, string.IsNullOrEmpty(childAlt) ? altText : childAlt),
+                MediaType = Text(media, "media_type"), Caption = caption,
                 Permalink = IsHttps(permalink) ? permalink : "", PublishedAt = published });
         }
+    }
+
+    public async Task<(byte[] Bytes, string ContentType)?> FetchProfilePictureAsync(string? accessToken, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(accessToken)) return null;
+        var version = options.Value.ApiVersion?.Trim() ?? "";
+        if (!System.Text.RegularExpressions.Regex.IsMatch(version, @"^v\d+\.\d+$")) return null;
+        var facebook = options.Value.UsesFacebookLogin();
+        var userId = options.Value.UserId?.Trim() ?? "";
+        var path = facebook
+            ? $"https://graph.facebook.com/{version}/{userId}?fields=profile_picture_url"
+            : $"{version}/me?fields=profile_picture_url";
+        if (facebook && !System.Text.RegularExpressions.Regex.IsMatch(userId, @"^\d{5,32}$")) return null;
+        using var request = new HttpRequestMessage(HttpMethod.Get, path);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        using var response = await http.SendAsync(request, ct);
+        if (!response.IsSuccessStatusCode) return null;
+        using var json = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
+        var pictureUrl = Text(json.RootElement, "profile_picture_url");
+        if (!IsHttps(pictureUrl)) return null;
+        return await DownloadImageAsync(pictureUrl, ct, 0);
+    }
+
+    private async Task<(byte[] Bytes, string ContentType)?> DownloadImageAsync(string url, CancellationToken ct, int hops)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
+        using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+        if (hops < 1 && (int)response.StatusCode is >= 300 and < 400 && response.Headers.Location is { } location)
+        {
+            var next = location.IsAbsoluteUri ? location : new Uri(new Uri(url), location);
+            if (IsHttps(next.AbsoluteUri)) return await DownloadImageAsync(next.AbsoluteUri, ct, hops + 1);
+        }
+        if (!response.IsSuccessStatusCode) return null;
+        var type = response.Content.Headers.ContentType?.MediaType ?? "";
+        if (type is not ("image/jpeg" or "image/png" or "image/webp")) type = "image/jpeg";
+        await using var stream = await response.Content.ReadAsStreamAsync(ct);
+        using var buffer = new MemoryStream();
+        var chunk = new byte[8192];
+        int read;
+        while ((read = await stream.ReadAsync(chunk, ct)) > 0)
+        {
+            if (buffer.Length + read > 2_000_000) return null;
+            buffer.Write(chunk, 0, read);
+        }
+        return buffer.Length == 0 ? null : (buffer.ToArray(), type);
     }
     // Long-lived tokens last about 60 days. Meta requires the token in the query string for this call.
     // Callers must not log the request URI. Redirects are disabled on this client so the token is not forwarded.

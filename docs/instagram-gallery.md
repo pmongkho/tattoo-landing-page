@@ -1,10 +1,14 @@
 # Instagram gallery setup
 
-The homepage section **The Work** is a swipe gallery of up to 30 visible Instagram posts (pinned posts first, then newest). Photos display as photos. Each image inside a carousel is its own card and links back to the original post. Reels and other videos show Instagram's cover image, a play badge, and a link to the post. The video file is not embedded, because those URLs expire and are large.
+The homepage section **The Work** is a grid of up to 30 visible posts that are featured or classified as portraits. Photos display as photos. Each image inside a carousel is its own card and links back to the original post. Reels and videos show Instagram's cover image, a play badge, and a link to the post. The video file is not embedded, because those URLs expire and are large.
 
 The footer links to [@wohu.tattoo](https://instagram.com/wohu.tattoo). The API does not look up a profile by handle. It reads the account selected by the server token.
 
-If the backend token is missing, no visible posts are cached, or `GET /api/portfolio` fails, the page keeps the built-in photos at `angular-client/src/assets/images/portfolio/tattoo-01.jpeg` through `tattoo-10.jpeg`. A saved browser-only portfolio in the media dashboard overrides those files on that browser only. A successful Instagram response replaces either set for everyone.
+The homepage grid shows a post only when it is visible and either featured in `/admin/media` or classified as a portrait of a person. Instagram Graph API v27 does not expose pinned posts or a portrait label. Classification reads the caption and `alt_text` for words such as portrait, face, realism, or “image of a person.” The feature checkbox and the portrait override are kept across syncs. The profile photo is downloaded during sync and served from `GET /api/portfolio/avatar`, because `profile_picture_url` expires.
+
+Applying this requires one more migration, `PortraitGridAndAvatar`, which adds `IsPortrait`, `PortraitOverride`, and `InstagramProfiles`. It does not drop existing rows. Set `Database__ApplyMigrations=true` for one Render deploy, then turn it off.
+
+If the backend token is missing or `GET /api/portfolio` fails, the page keeps the built-in photos at `angular-client/src/assets/images/portfolio/tattoo-01.jpeg` through `tattoo-10.jpeg`. When Instagram is connected, the grid shows only the filtered posts, even if that list is empty. A saved browser-only portfolio in the media dashboard overrides the built-in photos on that browser until a connected response arrives.
 
 ## Facebook Login (Wo Hu)
 
@@ -12,7 +16,7 @@ Use this mode. Meta would not connect the Wo Hu business portfolio to **Instagra
 
 The Facebook Page is owned by the business portfolio, so `GET /me/accounts` returns an empty list. The sync does not call `me/accounts`. It calls the Instagram user id directly:
 
-`GET https://graph.facebook.com/v27.0/17841436337009044/media?fields=id,caption,media_type,media_product_type,media_url,thumbnail_url,permalink,timestamp,children{id,media_type,media_url,thumbnail_url}`
+`GET https://graph.facebook.com/v27.0/17841436337009044/media?fields=id,caption,alt_text,media_type,media_product_type,media_url,thumbnail_url,permalink,timestamp,children{id,media_type,media_url,thumbnail_url}`
 
 The token is sent as a Bearer header, not in the URL.
 

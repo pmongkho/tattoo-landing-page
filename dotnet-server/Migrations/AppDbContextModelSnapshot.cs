@@ -292,6 +292,9 @@ namespace dotnet_server.Migrations
                     b.Property<int>("DisplayOrder")
                         .HasColumnType("integer");
 
+                    b.Property<bool>("IsPortrait")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("IsReel")
                         .HasColumnType("boolean");
 
@@ -310,6 +313,9 @@ namespace dotnet_server.Migrations
                     b.Property<bool>("Pinned")
                         .HasColumnType("boolean");
 
+                    b.Property<bool?>("PortraitOverride")
+                        .HasColumnType("boolean");
+
                     b.Property<DateTimeOffset>("PublishedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -325,6 +331,28 @@ namespace dotnet_server.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("InstagramMedia");
+                });
+
+            modelBuilder.Entity("dotnet_server._Models.InstagramProfile", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<byte[]>("Image")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("InstagramProfiles");
                 });
 
             modelBuilder.Entity("dotnet_server._Models.Square.BookingDeposit", b =>

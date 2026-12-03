@@ -4,6 +4,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ApiService } from '../core/api.service';
 import { RouterLink } from '@angular/router';
 import { MediaSettingsService, PortfolioItem } from '../core/media-settings.service';
+import { environment } from '../../environments/environment';
 
 @Component({
 	standalone: true,
@@ -15,8 +16,8 @@ export class LandingPageComponent {
 	heroVideoUrl = 'assets/videos/video.mp4'
 	heroVideoPlaybackRate = 0.3
 
-	avatarImageUrl =
-		'https://scontent-dfw5-2.cdninstagram.com/v/t51.82787-19/647361603_18083963795211234_4039720718771227224_n.jpg?stp=dst-jpg_s150x150_tt6&_nc_cat=100&ccb=7-5&_nc_sid=f7ccc5&efg=eyJ2ZW5jb2RlX3RhZyI6InByb2ZpbGVfcGljLnd3dy4zMjAuQzMifQ%3D%3D&_nc_ohc=KBdSpMcnR-4Q7kNvwGUMBjy&_nc_oc=AdpsKSseqifIJT3GW8Q5eDPXC2Fa67njR2o6xVExstPc7v5wP9Y5CMfVn4sc8xxZsOU&_nc_zt=24&_nc_ht=scontent-dfw5-2.cdninstagram.com&_nc_gid=eGTkS9gquc02ub2qyYzE8g&_nc_ss=7b6a8&oh=00_Af6XP6PcXEx7QQPqG2TQbdCjoI_RHkh9apCYe-b5HgX7sQ&oe=69FA882C'
+	private readonly localAvatarUrl = 'assets/images/logo.jpeg'
+	avatarImageUrl = `${environment.apiBaseUrl}/api/portfolio/avatar`
 	submitState: 'idle' | 'success' | 'error' = 'idle'
 	isSubmitting = false
 	usingInstagram = false
@@ -31,16 +32,17 @@ export class LandingPageComponent {
 	) {
 		const settings = this.mediaSettings.get()
 		if (settings) {
-			this.avatarImageUrl = settings.avatarImageUrl || this.avatarImageUrl
+			if (settings.avatarImageUrl && !this.isRemoteInstagramUrl(settings.avatarImageUrl))
+				this.avatarImageUrl = settings.avatarImageUrl
 			this.portfolio = settings.portfolio?.length ? settings.portfolio : this.portfolio
 		}
 
-		// Instagram replaces the built-in photos only when the API returns posts.
-		// A missing token, an empty cache, or a failed request keeps those photos.
+		// A configured Instagram account replaces the built-in photos, including when the
+		// filtered gallery is empty. A missing token or a failed request keeps those photos.
 		this.api.getPortfolio().subscribe({
 			next: response => {
-				if (response.enabled && response.items?.length) {
-					this.portfolio = response.items
+				if (response.enabled) {
+					this.portfolio = response.items ?? []
 					this.usingInstagram = true
 				}
 			},
@@ -73,6 +75,17 @@ export class LandingPageComponent {
 
 	isVideo(item: PortfolioItem): boolean {
 		return item.mediaType === 'VIDEO'
+	}
+
+	onAvatarError(event: Event): void {
+		const img = event.target as HTMLImageElement
+		if (img.dataset['avatarFallback'] === '1') return
+		img.dataset['avatarFallback'] = '1'
+		img.src = this.localAvatarUrl
+	}
+
+	private isRemoteInstagramUrl(url: string): boolean {
+		return /cdninstagram|fbcdn|scontent/i.test(url)
 	}
 
 	onImageError(event: Event): void {

@@ -11,7 +11,7 @@ public class InstagramClientTests
     {
         var handler = new Handler("""
         {"data":[
-          {"id":"photo","media_type":"IMAGE","media_url":"https://cdn.example/photo.jpg","caption":"Healed tattoo","permalink":"https://www.instagram.com/p/photo/","timestamp":"2026-10-01T12:00:00+0000"},
+          {"id":"photo","media_type":"IMAGE","media_url":"https://cdn.example/photo.jpg","caption":"Healed tattoo","alt_text":"May be an image of one person","permalink":"https://www.instagram.com/p/photo/","timestamp":"2026-10-01T12:00:00+0000"},
           {"id":"reel","media_type":"VIDEO","media_product_type":"REELS","media_url":"https://cdn.example/reel.mp4","thumbnail_url":"https://cdn.example/reel.jpg","timestamp":"2026-10-02T12:00:00+0000"},
           {"id":"album","media_type":"CAROUSEL_ALBUM","caption":"Two pieces","permalink":"https://www.instagram.com/p/album/","timestamp":"2026-10-03T12:00:00+0000","children":{"data":[
             {"id":"child1","media_type":"IMAGE","media_url":"https://cdn.example/1.jpg"},
@@ -21,6 +21,8 @@ public class InstagramClientTests
         var items = await Client(handler).FetchAsync(default);
         Assert.Equal(4, items.Count);
         Assert.Equal("Healed tattoo", items[0].Caption);
+        Assert.True(items[0].IsPortrait);
+        Assert.False(items[1].IsPortrait);
         Assert.Equal("VIDEO", items[1].MediaType);
         Assert.True(items[1].IsReel);
         Assert.False(items[3].IsReel);

@@ -1,5 +1,6 @@
 using dotnet_server._Data;
 using dotnet_server._Integrations;
+using dotnet_server._Models;
 using dotnet_server._Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
@@ -10,7 +11,8 @@ namespace dotnet_server._Controllers;
 
 [ApiController]
 [Route("api/portfolio")]
-public class InstagramController(AppDbContext db, IOptions<InstagramOptions> options, InstagramSyncService sync) : ControllerBase
+public class InstagramController(AppDbContext db, IOptions<InstagramOptions> options, InstagramSyncService sync,
+    ILogger<InstagramController> logger) : ControllerBase
 {
     public const int PublicGalleryLimit = 30;
 
@@ -18,29 +20,56 @@ public class InstagramController(AppDbContext db, IOptions<InstagramOptions> opt
     public async Task<IActionResult> Get(CancellationToken ct)
     {
         // Short browser cache. Instagram itself is only called by the background sync, not by visitors.
-        Response.Headers.CacheControl = "public, max-age=60";
         if (string.IsNullOrWhiteSpace(options.Value.AccessToken))
-            return Ok(new { enabled = false, items = Array.Empty<object>() });
+            return EmptyGallery();
 
-        // Sort after loading. The synced gallery is a few hundred rows, and this keeps
-        // DateTimeOffset ordering portable across providers.
-        var rows = (await db.InstagramMedia.AsNoTracking().Where(x => x.Visible).ToListAsync(ct))
-            .OrderByDescending(x => x.Pinned).ThenBy(x => x.DisplayOrder)
-            .ThenByDescending(x => x.PublishedAt).ThenBy(x => x.Id)
-            .Take(PublicGalleryLimit)
-            .ToList();
-        var items = rows.Select(x => new
+        try
         {
-            x.Id,
-            imageUrl = DisplayImage(x.MediaType, x.MediaUrl, x.ThumbnailUrl),
-            x.MediaType,
-            x.IsReel,
-            title = Title(x.Caption),
-            x.Caption,
-            x.Permalink,
-            x.Pinned
-        });
-        return Ok(new { enabled = rows.Count > 0, items });
+            // Instagram's API does not say which posts are pinned. The homepage shows admin-featured
+            // posts and posts classified as portraits of a person. An empty list is still "enabled"
+            // so the site does not fill the grid with unrelated fallback photos.
+            var rows = (await db.InstagramMedia.AsNoTracking().Where(x => x.Visible).ToListAsync(ct))
+                .Where(x => x.Pinned || (x.PortraitOverride ?? x.IsPortrait))
+                .OrderByDescending(x => x.Pinned).ThenBy(x => x.DisplayOrder)
+                .ThenByDescending(x => x.PublishedAt).ThenBy(x => x.Id)
+                .Take(PublicGalleryLimit)
+                .ToList();
+            var items = rows.Select(x => new
+            {
+                x.Id,
+                imageUrl = DisplayImage(x.MediaType, x.MediaUrl, x.ThumbnailUrl),
+                x.MediaType,
+                x.IsReel,
+                title = Title(x.Caption),
+                x.Caption,
+                x.Permalink,
+                x.Pinned
+            });
+            Response.Headers.CacheControl = "public, max-age=60";
+            return Ok(new { enabled = true, items });
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Portfolio gallery could not be read. Returning an empty gallery so the site can show the built-in photos.");
+            return EmptyGallery();
+        }
+    }
+
+    private IActionResult EmptyGallery()
+    {
+        Response.Headers.CacheControl = "no-store";
+        return Ok(new { enabled = false, items = Array.Empty<object>() });
+    }
+
+    [HttpGet("avatar")]
+    public async Task<IActionResult> Avatar(CancellationToken ct)
+    {
+        var profile = await db.InstagramProfiles.AsNoTracking()
+            .FirstOrDefaultAsync(x => x.Id == InstagramProfile.SingletonId, ct);
+        if (profile is null || profile.Image.Length == 0) return NotFound();
+        Response.Headers.CacheControl = "public, max-age=3600";
+        return File(profile.Image, string.IsNullOrWhiteSpace(profile.ContentType) ? "image/jpeg" : profile.ContentType);
     }
 
     [HttpGet("reels")]
@@ -72,6 +101,7 @@ public class InstagramController(AppDbContext db, IOptions<InstagramOptions> opt
         item.Visible = settings.Visible;
         item.Pinned = settings.Pinned;
         item.DisplayOrder = settings.DisplayOrder;
+        item.PortraitOverride = settings.PortraitOverride;
         await db.SaveChangesAsync(ct);
         return NoContent();
     }
@@ -89,7 +119,7 @@ public class InstagramController(AppDbContext db, IOptions<InstagramOptions> opt
         catch { return Problem("Instagram sync failed. Check the server token, permissions, API version and network access. Your saved gallery is unchanged.", statusCode: 502); }
     }
 
-    public record GallerySettings(bool Visible, bool Pinned, int DisplayOrder);
+    public record GallerySettings(bool Visible, bool Pinned, int DisplayOrder, bool? PortraitOverride);
 
     // Video files are not used as <img> sources. Cover images and thumbnails are.
     internal static string? DisplayImage(string mediaType, string mediaUrl, string? thumbnailUrl)

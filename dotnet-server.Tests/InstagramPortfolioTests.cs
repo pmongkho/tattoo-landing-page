@@ -27,14 +27,14 @@ public class InstagramPortfolioTests : IAsyncLifetime
         db.InstagramMedia.AddRange(
             new InstagramMedia
             {
-                Id = "photo", MediaUrl = "https://cdn.example/photo.jpg", MediaType = "IMAGE", Caption = "Line work",
+                Id = "photo", MediaUrl = "https://cdn.example/photo.jpg", MediaType = "IMAGE", Caption = "Line work", IsPortrait = true,
                 Permalink = "https://www.instagram.com/p/photo/", PublishedAt = DateTimeOffset.Parse("2026-10-01T00:00:00Z"),
                 SyncedAt = DateTimeOffset.UtcNow, Visible = true
             },
             new InstagramMedia
             {
                 Id = "reel", MediaUrl = "https://cdn.example/reel.mp4", ThumbnailUrl = "https://cdn.example/reel.jpg",
-                MediaType = "VIDEO", IsReel = true, Caption = new string('a', 180),
+                MediaType = "VIDEO", IsReel = true, Pinned = true, Caption = new string('a', 180),
                 Permalink = "https://www.instagram.com/reel/abc/", PublishedAt = DateTimeOffset.Parse("2026-10-03T00:00:00Z"),
                 SyncedAt = DateTimeOffset.UtcNow, Visible = true
             },
@@ -66,11 +66,11 @@ public class InstagramPortfolioTests : IAsyncLifetime
         var portfolio = JsonSerializer.Deserialize<PortfolioResponse>(body, new JsonSerializerOptions(JsonSerializerDefaults.Web));
         Assert.NotNull(portfolio);
         Assert.True(portfolio.Enabled);
-        Assert.Equal(new[] { "reel", "slide", "photo" }, portfolio.Items.Select(x => x.Id));
+        Assert.Equal(new[] { "reel", "photo" }, portfolio.Items.Select(x => x.Id));
         Assert.Equal("https://cdn.example/reel.jpg", portfolio.Items[0].ImageUrl);
         Assert.True(portfolio.Items[0].IsReel);
         Assert.Equal(140, portfolio.Items[0].Title.Length);
-        Assert.Equal("https://www.instagram.com/p/album/", portfolio.Items[1].Permalink);
+        Assert.Equal("https://www.instagram.com/p/photo/", portfolio.Items[1].Permalink);
         Assert.Equal("IMAGE", portfolio.Items[1].MediaType);
     }
 
