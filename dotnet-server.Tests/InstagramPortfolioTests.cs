@@ -66,13 +66,14 @@ public class InstagramPortfolioTests : IAsyncLifetime
         var portfolio = JsonSerializer.Deserialize<PortfolioResponse>(body, new JsonSerializerOptions(JsonSerializerDefaults.Web));
         Assert.NotNull(portfolio);
         Assert.True(portfolio.Enabled);
-        Assert.Equal(new[] { "reel", "photo" }, portfolio.Items.Select(x => x.Id));
+        Assert.Equal(new[] { "reel", "slide", "photo" }, portfolio.Items.Select(x => x.Id));
         Assert.Equal("https://cdn.example/reel.jpg", portfolio.Items[0].ImageUrl);
         Assert.True(portfolio.Items[0].IsReel);
         Assert.Equal(140, portfolio.Items[0].Title.Length);
-        Assert.Equal("https://www.instagram.com/p/photo/", portfolio.Items[1].Permalink);
+        Assert.Equal("https://www.instagram.com/p/album/", portfolio.Items[1].Permalink);
         Assert.Equal("IMAGE", portfolio.Items[1].MediaType);
-        Assert.Equal(2241, portfolio.Items[1].LikeCount);
+        Assert.Equal(2241, portfolio.Items[2].LikeCount);
+        Assert.DoesNotContain("hidden", portfolio.Items.Select(x => x.Id));
     }
 
     [Fact]

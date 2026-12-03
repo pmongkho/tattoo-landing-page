@@ -3,7 +3,7 @@
 
       <section class="bg-zinc-900 p-4 rounded space-y-4">
         <h2 class="text-xl">Instagram posts</h2>
-        <p class="text-sm">The homepage grid shows visible posts that are featured or classified as portraits of a person. Instagram does not tell the site which posts are pinned. Feature a post to show it anyway, or override the portrait classification.</p>
+        <p class="text-sm">The homepage shows every visible post, newest first, with featured posts kept at the front. Clear Visible to hide a post. Instagram does not report which posts are pinned in the app, so Feature is the pin.</p>
         <p class="text-sm">You are signed in as an administrator. Keep the Instagram access token in backend environment settings.</p>
         <button (click)="loadInstagram()" [disabled]="instagramBusy" class="px-4 py-2 bg-white text-black rounded">Load gallery</button>
         <button (click)="syncInstagram()" [disabled]="instagramBusy" class="ml-2 px-4 py-2 border rounded">Sync Instagram now</button>
@@ -14,13 +14,6 @@
           <p class="text-xs uppercase tracking-wide text-zinc-400">{{ item.mediaType }}<span *ngIf="item.isReel"> · Reel</span><span *ngIf="item.isPortrait"> · Auto portrait</span></p>
           <label class="mr-4"><input type="checkbox" [(ngModel)]="item.visible" /> Visible</label>
           <label class="mr-4"><input type="checkbox" [(ngModel)]="item.pinned" /> Feature</label>
-          <label class="block text-sm">Portrait
-            <select [ngModel]="portraitChoice(item)" (ngModelChange)="setPortraitChoice(item, $event)" class="ml-2 bg-black border border-zinc-700 p-1">
-              <option value="auto">Automatic</option>
-              <option value="yes">Show as portrait</option>
-              <option value="no">Not a portrait</option>
-            </select>
-          </label>
           <button (click)="saveInstagram(item)" [disabled]="instagramBusy" class="ml-4 underline">Save post</button>
         </div>
       </section>

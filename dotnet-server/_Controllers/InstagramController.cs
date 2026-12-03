@@ -14,7 +14,7 @@ namespace dotnet_server._Controllers;
 public class InstagramController(AppDbContext db, IOptions<InstagramOptions> options, InstagramSyncService sync,
     ILogger<InstagramController> logger) : ControllerBase
 {
-    public const int PublicGalleryLimit = 30;
+    public const int PublicGalleryLimit = 60;
 
     [HttpGet]
     public async Task<IActionResult> Get(CancellationToken ct)
@@ -25,16 +25,13 @@ public class InstagramController(AppDbContext db, IOptions<InstagramOptions> opt
 
         try
         {
-            // Instagram's API does not say which posts are pinned. The homepage shows admin-featured
-            // posts and posts classified as portraits of a person. An empty list is still "enabled"
-            // so the site does not fill the grid with unrelated fallback photos.
+            // Graph /media is newest first. Featured posts stay at the front, like Instagram pins.
+            // Hidden posts are excluded. Portrait flags are not used for this grid.
             var rows = await db.InstagramMedia.AsNoTracking().Where(x => x.Visible).ToListAsync(ct);
             var items = rows
                 .GroupBy(x => string.IsNullOrWhiteSpace(x.Permalink) ? x.Id : x.Permalink)
                 .Select(ToTile)
-                .Where(x => x is not null)
-                .Select(x => x!)
-                .OrderByDescending(x => x.Pinned).ThenBy(x => x.DisplayOrder)
+                .OrderByDescending(x => x.Pinned)
                 .ThenByDescending(x => x.PublishedAt).ThenBy(x => x.Id)
                 .Take(PublicGalleryLimit)
                 .Select(x => new
@@ -61,11 +58,11 @@ public class InstagramController(AppDbContext db, IOptions<InstagramOptions> opt
         }
     }
 
-    private static InstagramMedia? ToTile(IGrouping<string, InstagramMedia> group)
+    private static InstagramMedia ToTile(IGrouping<string, InstagramMedia> group)
     {
         var pinned = group.Any(x => x.Pinned);
-        if (!pinned && !group.Any(x => x.PortraitOverride ?? x.IsPortrait)) return null;
-        var cover = group.OrderByDescending(x => x.MediaType == "CAROUSEL_ALBUM").ThenByDescending(x => x.PublishedAt).First();
+        var cover = group.OrderByDescending(x => x.MediaType == "CAROUSEL_ALBUM")
+            .ThenBy(x => x.PublishedAt).ThenBy(x => x.Id).First();
         var carousel = group.Count() > 1 || cover.MediaType == "CAROUSEL_ALBUM";
         return new InstagramMedia
         {
