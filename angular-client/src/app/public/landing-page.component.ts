@@ -74,7 +74,24 @@ export class LandingPageComponent {
 	}
 
 	isVideo(item: PortfolioItem): boolean {
-		return item.mediaType === 'VIDEO'
+		return item.mediaType === 'VIDEO' || !!item.isReel
+	}
+
+	metric(item: PortfolioItem): { kind: 'views' | 'likes'; label: string } | null {
+		if (item.viewCount != null) return { kind: 'views', label: this.formatCount(item.viewCount) }
+		if (item.likeCount != null) return { kind: 'likes', label: this.formatCount(item.likeCount) }
+		return null
+	}
+
+	private formatCount(value: number): string {
+		if (value >= 1_000_000) return this.compact(value / 1_000_000) + 'M'
+		if (value >= 10_000) return this.compact(value / 1_000) + 'K'
+		return value.toLocaleString('en-US')
+	}
+
+	private compact(value: number): string {
+		const rounded = Math.round(value * 10) / 10
+		return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1)
 	}
 
 	onAvatarError(event: Event): void {

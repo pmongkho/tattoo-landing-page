@@ -17,4 +17,6 @@ public class InstagramMedia
     public bool Visible { get; set; } = true;
     public bool Pinned { get; set; }
     public int DisplayOrder { get; set; }
+    public int? LikeCount { get; set; }
+    public int? ViewCount { get; set; }
 }

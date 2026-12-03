@@ -28,23 +28,28 @@ public class InstagramController(AppDbContext db, IOptions<InstagramOptions> opt
             // Instagram's API does not say which posts are pinned. The homepage shows admin-featured
             // posts and posts classified as portraits of a person. An empty list is still "enabled"
             // so the site does not fill the grid with unrelated fallback photos.
-            var rows = (await db.InstagramMedia.AsNoTracking().Where(x => x.Visible).ToListAsync(ct))
-                .Where(x => x.Pinned || (x.PortraitOverride ?? x.IsPortrait))
+            var rows = await db.InstagramMedia.AsNoTracking().Where(x => x.Visible).ToListAsync(ct);
+            var items = rows
+                .GroupBy(x => string.IsNullOrWhiteSpace(x.Permalink) ? x.Id : x.Permalink)
+                .Select(ToTile)
+                .Where(x => x is not null)
+                .Select(x => x!)
                 .OrderByDescending(x => x.Pinned).ThenBy(x => x.DisplayOrder)
                 .ThenByDescending(x => x.PublishedAt).ThenBy(x => x.Id)
                 .Take(PublicGalleryLimit)
-                .ToList();
-            var items = rows.Select(x => new
-            {
-                x.Id,
-                imageUrl = DisplayImage(x.MediaType, x.MediaUrl, x.ThumbnailUrl),
-                x.MediaType,
-                x.IsReel,
-                title = Title(x.Caption),
-                x.Caption,
-                x.Permalink,
-                x.Pinned
-            });
+                .Select(x => new
+                {
+                    x.Id,
+                    imageUrl = DisplayImage(x.MediaType, x.MediaUrl, x.ThumbnailUrl),
+                    x.MediaType,
+                    x.IsReel,
+                    title = Title(x.Caption),
+                    x.Caption,
+                    x.Permalink,
+                    x.Pinned,
+                    x.LikeCount,
+                    x.ViewCount
+                });
             Response.Headers.CacheControl = "public, max-age=60";
             return Ok(new { enabled = true, items });
         }
@@ -54,6 +59,37 @@ public class InstagramController(AppDbContext db, IOptions<InstagramOptions> opt
             logger.LogError(ex, "Portfolio gallery could not be read. Returning an empty gallery so the site can show the built-in photos.");
             return EmptyGallery();
         }
+    }
+
+    private static InstagramMedia? ToTile(IGrouping<string, InstagramMedia> group)
+    {
+        var pinned = group.Any(x => x.Pinned);
+        if (!pinned && !group.Any(x => x.PortraitOverride ?? x.IsPortrait)) return null;
+        var cover = group.OrderByDescending(x => x.MediaType == "CAROUSEL_ALBUM").ThenByDescending(x => x.PublishedAt).First();
+        var carousel = group.Count() > 1 || cover.MediaType == "CAROUSEL_ALBUM";
+        return new InstagramMedia
+        {
+            Id = cover.Id,
+            MediaUrl = cover.MediaUrl,
+            ThumbnailUrl = cover.ThumbnailUrl,
+            MediaType = carousel ? "CAROUSEL_ALBUM" : cover.MediaType,
+            IsReel = !carousel && group.Any(x => x.IsReel || x.MediaType == "VIDEO"),
+            Caption = group.OrderByDescending(x => x.Caption.Length).First().Caption,
+            Permalink = cover.Permalink,
+            Pinned = pinned,
+            PublishedAt = group.Max(x => x.PublishedAt),
+            DisplayOrder = group.Min(x => x.DisplayOrder),
+            LikeCount = MaxCount(group.Select(x => x.LikeCount)),
+            ViewCount = MaxCount(group.Select(x => x.ViewCount))
+        };
+    }
+
+    private static int? MaxCount(IEnumerable<int?> values)
+    {
+        int? best = null;
+        foreach (var value in values)
+            if (value is int count && (best is null || count > best)) best = count;
+        return best;
     }
 
     private IActionResult EmptyGallery()

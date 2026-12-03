@@ -11,7 +11,7 @@ public class InstagramClientTests
     {
         var handler = new Handler("""
         {"data":[
-          {"id":"photo","media_type":"IMAGE","media_url":"https://cdn.example/photo.jpg","caption":"Healed tattoo","alt_text":"May be an image of one person","permalink":"https://www.instagram.com/p/photo/","timestamp":"2026-10-01T12:00:00+0000"},
+          {"id":"photo","media_type":"IMAGE","like_count":2241,"media_url":"https://cdn.example/photo.jpg","caption":"Healed tattoo","alt_text":"May be an image of one person","permalink":"https://www.instagram.com/p/photo/","timestamp":"2026-10-01T12:00:00+0000"},
           {"id":"reel","media_type":"VIDEO","media_product_type":"REELS","media_url":"https://cdn.example/reel.mp4","thumbnail_url":"https://cdn.example/reel.jpg","timestamp":"2026-10-02T12:00:00+0000"},
           {"id":"album","media_type":"CAROUSEL_ALBUM","caption":"Two pieces","permalink":"https://www.instagram.com/p/album/","timestamp":"2026-10-03T12:00:00+0000","children":{"data":[
             {"id":"child1","media_type":"IMAGE","media_url":"https://cdn.example/1.jpg"},
@@ -19,19 +19,39 @@ public class InstagramClientTests
         ]}
         """);
         var items = await Client(handler).FetchAsync(default);
-        Assert.Equal(4, items.Count);
+        Assert.Equal(3, items.Count);
         Assert.Equal("Healed tattoo", items[0].Caption);
+        Assert.Equal(2241, items[0].LikeCount);
         Assert.True(items[0].IsPortrait);
         Assert.False(items[1].IsPortrait);
         Assert.Equal("VIDEO", items[1].MediaType);
         Assert.True(items[1].IsReel);
-        Assert.False(items[3].IsReel);
         Assert.Equal("https://cdn.example/reel.jpg", items[1].ThumbnailUrl);
-        Assert.Equal("child1", items[2].Id);
+        Assert.Equal("album", items[2].Id);
+        Assert.Equal("CAROUSEL_ALBUM", items[2].MediaType);
+        Assert.Equal("https://cdn.example/1.jpg", items[2].MediaUrl);
         Assert.Equal("Two pieces", items[2].Caption);
-        Assert.Equal("https://www.instagram.com/p/album/", items[3].Permalink);
+        Assert.False(items[2].IsReel);
+        Assert.Equal("https://www.instagram.com/p/album/", items[2].Permalink);
         Assert.DoesNotContain("private-test-token", handler.Paths.Single());
         Assert.Equal("Bearer private-test-token", handler.Auth.Single());
+    }
+
+    [Fact]
+    public async Task ViewInsightsParseTheTotalAndADenialDoesNotEchoTheToken()
+    {
+        var ok = new Handler("""{"data":[{"name":"views","total_value":{"value":19400}}]}""");
+        var parsed = await Client(ok).TryGetViewsAsync("private-test-token", "17841436337009044", default);
+        Assert.False(parsed.Denied);
+        Assert.Equal(19400, parsed.Value);
+        Assert.Contains("/insights?metric=views", ok.Paths.Single());
+        Assert.DoesNotContain("private-test-token", ok.Paths.Single());
+
+        const string secret = "page-token-secret";
+        var denied = new Handler("{\"error\":{\"message\":\"" + secret + "\",\"code\":10}}") { Status = HttpStatusCode.Forbidden };
+        var blocked = await FacebookClient(denied, secret).TryGetViewsAsync(secret, "17841436337009044", default);
+        Assert.True(blocked.Denied);
+        Assert.Null(blocked.Value);
     }
 
     [Fact]
@@ -102,7 +122,9 @@ public class InstagramClientTests
         """);
         var items = await FacebookClient(handler, pageToken).FetchAsync(default);
         Assert.Equal(2, items.Count);
-        Assert.Equal("child", items[1].Id);
+        Assert.Equal("album", items[1].Id);
+        Assert.Equal("CAROUSEL_ALBUM", items[1].MediaType);
+        Assert.Equal("https://cdn.example/child.jpg", items[1].MediaUrl);
         Assert.Equal("https://www.instagram.com/p/album/", items[1].Permalink);
         Assert.Equal("graph.facebook.com", handler.Hosts.Single());
         Assert.StartsWith("/v27.0/17841436337009044/media?", handler.Paths.Single());

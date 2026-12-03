@@ -75,7 +75,7 @@ public class InstagramClient(HttpClient http, IOptions<InstagramOptions> options
         var userId = options.Value.UserId?.Trim() ?? "";
         if (facebook && !System.Text.RegularExpressions.Regex.IsMatch(userId, @"^\d{5,32}$"))
             throw new InvalidOperationException("Instagram__UserId must be the numeric Instagram Business account id.");
-        const string fields = "id,caption,alt_text,media_type,media_product_type,media_url,thumbnail_url,permalink,timestamp,children{id,media_type,media_url,thumbnail_url}";
+        const string fields = "id,caption,alt_text,like_count,media_type,media_product_type,media_url,thumbnail_url,permalink,timestamp,children{id,media_type,media_url,thumbnail_url}";
         var result = new List<InstagramMedia>();
         string? after = null;
         // Bounded pagination: synchronize up to 500 recent posts. Never follow a remote next URL.
@@ -99,11 +99,11 @@ public class InstagramClient(HttpClient http, IOptions<InstagramOptions> options
                 var caption = Text(post, "caption");
                 var altText = Text(post, "alt_text");
                 var permalink = Text(post, "permalink");
+                var likes = Int(post, "like_count");
                 var published = DateTimeOffset.Parse(Text(post, "timestamp"), System.Globalization.CultureInfo.InvariantCulture);
                 if (Text(post, "media_type") == "CAROUSEL_ALBUM" && post.TryGetProperty("children", out var children))
-                    foreach (var child in children.GetProperty("data").EnumerateArray())
-                        Add(child, caption, altText, permalink, published);
-                else Add(post, caption, altText, permalink, published, Text(post, "media_product_type") == "REELS");
+                    AddCarousel(post, children, caption, altText, permalink, published, likes);
+                else Add(post, caption, altText, permalink, published, likes, Text(post, "media_product_type") == "REELS");
             }
             after = null;
             if (json.RootElement.TryGetProperty("paging", out var paging) && paging.TryGetProperty("next", out _) &&
@@ -113,7 +113,27 @@ public class InstagramClient(HttpClient http, IOptions<InstagramOptions> options
         }
         return result;
 
-        void Add(JsonElement media, string caption, string altText, string permalink, DateTimeOffset published, bool isReel = false)
+        void AddCarousel(JsonElement post, JsonElement children, string caption, string altText, string permalink, DateTimeOffset published, int? likes)
+        {
+            var id = Text(post, "id");
+            string? cover = null;
+            string? thumb = null;
+            foreach (var child in children.GetProperty("data").EnumerateArray())
+            {
+                var mediaUrl = Text(child, "media_url");
+                var thumbUrl = Text(child, "thumbnail_url");
+                if (IsHttps(thumbUrl)) thumb ??= thumbUrl;
+                if (Text(child, "media_type") != "VIDEO" && IsHttps(mediaUrl)) { cover = mediaUrl; break; }
+                if (cover is null && IsHttps(mediaUrl)) cover = mediaUrl;
+            }
+            cover ??= thumb;
+            if (string.IsNullOrEmpty(id) || cover is null || !IsHttps(cover)) return;
+            result.Add(new InstagramMedia { Id = id, MediaUrl = cover!, ThumbnailUrl = thumb,
+                MediaType = "CAROUSEL_ALBUM", IsPortrait = PortraitClassifier.IsPortrait(caption, altText),
+                LikeCount = likes, Caption = caption, Permalink = IsHttps(permalink) ? permalink : "", PublishedAt = published });
+        }
+
+        void Add(JsonElement media, string caption, string altText, string permalink, DateTimeOffset published, int? likes, bool isReel = false)
         {
             var url = Text(media, "media_url");
             var id = Text(media, "id");
@@ -123,9 +143,42 @@ public class InstagramClient(HttpClient http, IOptions<InstagramOptions> options
             result.Add(new InstagramMedia { Id = id, MediaUrl = url,
                 ThumbnailUrl = IsHttps(thumbnail) ? thumbnail : null,
                 IsReel = isReel, IsPortrait = PortraitClassifier.IsPortrait(caption, string.IsNullOrEmpty(childAlt) ? altText : childAlt),
-                MediaType = Text(media, "media_type"), Caption = caption,
+                LikeCount = likes, MediaType = Text(media, "media_type"), Caption = caption,
                 Permalink = IsHttps(permalink) ? permalink : "", PublishedAt = published });
         }
+    }
+
+    // Views require instagram_manage_insights. A denial is reported once so sync can keep like counts.
+    public async Task<(bool Denied, int? Value)> TryGetViewsAsync(string accessToken, string mediaId, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(accessToken) || !System.Text.RegularExpressions.Regex.IsMatch(mediaId, @"^\d{5,32}$"))
+            return (false, null);
+        var version = options.Value.ApiVersion?.Trim() ?? "";
+        if (!System.Text.RegularExpressions.Regex.IsMatch(version, @"^v\d+\.\d+$")) return (false, null);
+        var path = options.Value.UsesFacebookLogin()
+            ? $"https://graph.facebook.com/{version}/{mediaId}/insights?metric=views"
+            : $"{version}/{mediaId}/insights?metric=views";
+        using var request = new HttpRequestMessage(HttpMethod.Get, path);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        using var response = await http.SendAsync(request, ct);
+        if (!response.IsSuccessStatusCode)
+        {
+            var error = await InstagramGraphException.FromResponseAsync(response, ct);
+            var denied = error.TokenRejected || error.StatusCode is HttpStatusCode.BadRequest || error.GraphCode is 10 or 100 or 200;
+            return (denied, null);
+        }
+        using var json = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
+        if (!json.RootElement.TryGetProperty("data", out var data)) return (false, null);
+        foreach (var metric in data.EnumerateArray())
+        {
+            if (metric.TryGetProperty("total_value", out var total) && total.TryGetProperty("value", out var totalValue) && totalValue.TryGetInt32(out var totalCount))
+                return (false, totalCount);
+            if (metric.TryGetProperty("values", out var values))
+                foreach (var value in values.EnumerateArray())
+                    if (value.TryGetProperty("value", out var count) && count.TryGetInt32(out var views))
+                        return (false, views);
+        }
+        return (false, null);
     }
 
     public async Task<(byte[] Bytes, string ContentType)?> FetchProfilePictureAsync(string? accessToken, CancellationToken ct)
@@ -202,5 +255,7 @@ public class InstagramClient(HttpClient http, IOptions<InstagramOptions> options
     }
 
     private static string Text(JsonElement value, string key) => value.TryGetProperty(key, out var property) ? property.GetString() ?? "" : "";
+    private static int? Int(JsonElement value, string key) =>
+        value.TryGetProperty(key, out var property) && property.TryGetInt32(out var number) ? number : null;
     private static bool IsHttps(string value) => Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme == "https";
 }

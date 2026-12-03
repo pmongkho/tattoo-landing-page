@@ -298,6 +298,9 @@ namespace dotnet_server.Migrations
                     b.Property<bool>("IsReel")
                         .HasColumnType("boolean");
 
+                    b.Property<int?>("LikeCount")
+                        .HasColumnType("integer");
+
                     b.Property<string>("MediaType")
                         .IsRequired()
                         .HasColumnType("text");
@@ -324,6 +327,9 @@ namespace dotnet_server.Migrations
 
                     b.Property<string>("ThumbnailUrl")
                         .HasColumnType("text");
+
+                    b.Property<int?>("ViewCount")
+                        .HasColumnType("integer");
 
                     b.Property<bool>("Visible")
                         .HasColumnType("boolean");

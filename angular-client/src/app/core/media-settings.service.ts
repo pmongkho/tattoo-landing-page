@@ -7,6 +7,8 @@ export type PortfolioItem = {
   isReel?: boolean;
   permalink?: string;
   pinned?: boolean;
+  likeCount?: number | null;
+  viewCount?: number | null;
   imageUrl?: string | null;
   title: string;
   caption: string;

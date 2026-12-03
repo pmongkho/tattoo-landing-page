@@ -27,7 +27,7 @@ public class InstagramPortfolioTests : IAsyncLifetime
         db.InstagramMedia.AddRange(
             new InstagramMedia
             {
-                Id = "photo", MediaUrl = "https://cdn.example/photo.jpg", MediaType = "IMAGE", Caption = "Line work", IsPortrait = true,
+                Id = "photo", MediaUrl = "https://cdn.example/photo.jpg", MediaType = "IMAGE", Caption = "Line work", IsPortrait = true, LikeCount = 2241,
                 Permalink = "https://www.instagram.com/p/photo/", PublishedAt = DateTimeOffset.Parse("2026-10-01T00:00:00Z"),
                 SyncedAt = DateTimeOffset.UtcNow, Visible = true
             },
@@ -72,6 +72,7 @@ public class InstagramPortfolioTests : IAsyncLifetime
         Assert.Equal(140, portfolio.Items[0].Title.Length);
         Assert.Equal("https://www.instagram.com/p/photo/", portfolio.Items[1].Permalink);
         Assert.Equal("IMAGE", portfolio.Items[1].MediaType);
+        Assert.Equal(2241, portfolio.Items[1].LikeCount);
     }
 
     [Fact]
@@ -104,7 +105,7 @@ public class InstagramPortfolioTests : IAsyncLifetime
     }
 
     private sealed record PortfolioResponse(bool Enabled, PortfolioCard[] Items);
-    private sealed record PortfolioCard(string Id, string? ImageUrl, string MediaType, bool IsReel, string Title, string Permalink);
+    private sealed record PortfolioCard(string Id, string? ImageUrl, string MediaType, bool IsReel, string Title, string Permalink, int? LikeCount);
 
     private sealed class PortfolioApp(string token) : WebApplicationFactory<Program>
     {
