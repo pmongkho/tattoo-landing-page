@@ -25,7 +25,7 @@ The Angular UI lives in `angular-client/`.
 
 ### 1) Run PostgreSQL
 
-Run PostgreSQL locally (or use Render PostgreSQL for integration testing).
+Run PostgreSQL locally. Do not point this branch at the production Render database.
 
 ### 2) Backend setup (ASP.NET Core)
 
@@ -138,6 +138,10 @@ You can also set `DATABASE_URL` instead; the EF design-time factory supports bot
 - `appsettings.json` keeps an empty placeholder for `DefaultConnection`.
 - Public registration endpoint is not exposed.
 - Only users already in the `Admin` role can log in successfully.
+
+## Curated tattoo portfolio
+
+`/portfolio` is a gallery the owner edits at `/admin/portfolio`. Images are stored in Postgres and served by the API. See [Curated tattoo portfolio](docs/tattoo-portfolio.md) for the admin page and the `filename,caption` bulk import.
 
 ## Instagram portfolio gallery
 

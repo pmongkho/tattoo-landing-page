@@ -36,6 +36,23 @@ export class ApiService {
   createTattooDeal(payload: Partial<TattooDeal>) { return this.http.post(`${this.api}/admin/tattoo-deals`, payload); }
   updateTattooDeal(id: string, payload: Partial<TattooDeal>) { return this.http.put(`${this.api}/admin/tattoo-deals/${id}`, payload); }
   disableTattooDeal(id: string) { return this.http.delete(`${this.api}/admin/tattoo-deals/${id}`); }
+
+  getTattooPortfolio() { return this.http.get<TattooPortfolioItem[]>(`${this.api}/tattoo-portfolio`); }
+  getAdminTattooPortfolio() { return this.http.get<TattooPortfolioItem[]>(`${this.api}/admin/tattoo-portfolio`); }
+  uploadTattooPortfolio(data: FormData) { return this.http.post(`${this.api}/admin/tattoo-portfolio`, data); }
+  updateTattooPortfolioCaption(id: string, caption: string | null) {
+    return this.http.patch(`${this.api}/admin/tattoo-portfolio/${id}`, { caption });
+  }
+  reorderTattooPortfolio(ids: string[]) { return this.http.post(`${this.api}/admin/tattoo-portfolio/reorder`, { ids }); }
+  deleteTattooPortfolio(id: string) { return this.http.delete(`${this.api}/admin/tattoo-portfolio/${id}`); }
+}
+
+export interface TattooPortfolioItem {
+  id: string;
+  caption: string | null;
+  sortOrder: number;
+  width: number;
+  height: number;
 }
 
 export interface InstagramAdminItem {
