@@ -1,40 +1,60 @@
-<div class="min-h-screen bg-white px-4 py-10 text-[#111111]">
-  <main class="mx-auto w-full max-w-5xl">
-    <a routerLink="/" class="text-sm uppercase tracking-[0.16em] text-slate-600">Wo Hu</a>
-    <h1 class="mt-8 text-center text-5xl tracking-[0.08em] sm:text-6xl">PORTFOLIO</h1>
-    <div class="mx-auto mt-2 h-[2px] w-24 bg-[#2f2f2f]"></div>
-    <p class="mt-6 text-center text-slate-600">Selected work from the studio.</p>
-    <p *ngIf="unavailable" class="mt-10 text-center" role="status">The portfolio is temporarily unavailable.</p>
-    <p *ngIf="!unavailable && !items.length" class="mt-10 text-center text-slate-600">New work from the studio will be shown here.</p>
-    <div class="mt-10 grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-3">
-      <figure *ngFor="let item of items; let first = first" class="min-w-0">
-        <button type="button" class="block w-full" (click)="open(item)" [attr.aria-label]="item.caption || 'Open photo'">
-          <img
-            [src]="imageUrl(item.id)"
-            [alt]="item.caption || 'Tattoo by Wo Hu'"
-            [attr.width]="item.width"
-            [attr.height]="item.height"
-            class="mx-auto block h-auto w-auto max-w-full bg-slate-100 object-contain"
-            [style.max-width]="'min(100%, ' + item.width + 'px)'"
-            [attr.loading]="first ? 'eager' : 'lazy'"
-            decoding="async"
-          />
-        </button>
-        <figcaption *ngIf="item.caption" class="mt-2 text-sm text-slate-600">{{ item.caption }}</figcaption>
-      </figure>
+<div class="flex h-[100dvh] flex-col bg-white text-[#111111] sm:block sm:h-auto sm:min-h-screen">
+  <main class="min-h-0 flex-1 overflow-y-auto px-4 py-10 sm:overflow-visible">
+    <div class="mx-auto w-full max-w-5xl">
+      <a routerLink="/" class="text-sm uppercase tracking-[0.16em] text-slate-600">Wo Hu</a>
+      <h1 class="mt-8 text-center text-5xl tracking-[0.08em] sm:text-6xl">PORTFOLIO</h1>
+      <div class="mx-auto mt-2 h-[2px] w-24 bg-[#2f2f2f]"></div>
+      <p class="mt-6 text-center text-slate-600">Selected work from the studio.</p>
+      <p *ngIf="unavailable" class="mt-10 text-center" role="status">The portfolio is temporarily unavailable.</p>
+      <p *ngIf="!unavailable && !items.length" class="mt-10 text-center text-slate-600">New work from the studio will be shown here.</p>
+      <div class="mt-10 grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-3">
+        <figure *ngFor="let item of items; let first = first" class="min-w-0">
+          <button type="button" class="block w-full" (click)="open(item)" aria-label="Open photo">
+            <img
+              [src]="imageUrl(item.id)"
+              alt="Tattoo by Wo Hu"
+              [attr.width]="item.width"
+              [attr.height]="item.height"
+              class="mx-auto block h-auto w-auto max-w-full bg-slate-100 object-contain"
+              [style.max-width]="'min(100%, ' + item.width + 'px)'"
+              [attr.loading]="first ? 'eager' : 'lazy'"
+              decoding="async"
+            />
+          </button>
+        </figure>
+      </div>
+      <div class="mx-auto mt-12 w-full max-w-[620px] bg-black px-6 py-8">
+        <div class="flex w-full flex-col">
+          <a href="/#form" class="mt-4 w-full bg-white py-3 text-center text-xl uppercase tracking-[0.14em] text-black">Book Now</a>
+        </div>
+      </div>
     </div>
   </main>
-  <div *ngIf="selected" class="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4" role="dialog" aria-modal="true" (click)="close()">
-    <button type="button" class="absolute right-4 top-4 text-sm uppercase tracking-[0.14em] text-white" (click)="close()">Close</button>
-    <img
-      [src]="imageUrl(selected.id)"
-      [alt]="selected.caption || 'Tattoo by Wo Hu'"
-      [attr.width]="selected.width"
-      [attr.height]="selected.height"
-      class="h-auto w-auto object-contain"
-      [style.max-width]="'min(100%, ' + selected.width + 'px)'"
-      [style.max-height]="'min(100dvh, ' + selected.height + 'px)'"
-      (click)="$event.stopPropagation()"
-    />
+  <div class="bg-black px-4 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:hidden">
+    <div class="mx-auto flex w-full max-w-[620px] flex-col">
+      <a href="/#form" class="mt-4 w-full bg-white py-3 text-center text-xl uppercase tracking-[0.14em] text-black">Book Now</a>
+    </div>
+  </div>
+  <div *ngIf="selected" class="fixed inset-0 z-50 flex flex-col bg-black" role="dialog" aria-modal="true" (click)="close()">
+    <div class="flex justify-end p-4">
+      <button type="button" class="text-sm uppercase tracking-[0.14em] text-white" (click)="close()">Close</button>
+    </div>
+    <div class="flex min-h-0 flex-1 items-center justify-center px-4">
+      <img
+        [src]="imageUrl(selected.id)"
+        alt="Tattoo by Wo Hu"
+        [attr.width]="selected.width"
+        [attr.height]="selected.height"
+        class="h-auto w-auto object-contain"
+        [style.max-width]="'min(100%, ' + selected.width + 'px)'"
+        [style.max-height]="'min(100%, ' + selected.height + 'px)'"
+        (click)="$event.stopPropagation()"
+      />
+    </div>
+    <div class="px-4 pb-4" (click)="$event.stopPropagation()">
+      <div class="mx-auto flex w-full max-w-[620px] flex-col">
+        <a href="/#form" class="mt-4 w-full bg-white py-3 text-center text-xl uppercase tracking-[0.14em] text-black">Book Now</a>
+      </div>
+    </div>
   </div>
 </div>
