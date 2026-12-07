@@ -171,20 +171,20 @@
 		<div class="mx-auto mt-2 h-[2px] w-24 bg-white"></div>
 		<p class="mt-6 text-center text-sm uppercase tracking-[0.14em] text-white/70">&#64;wohu.tattoo</p>
 		<p *ngIf="usingInstagram && !portfolio.length" class="mt-8 text-center text-white/70">Posts will appear here.</p>
-		<div class="mx-auto mt-6 grid w-full max-w-[935px] grid-cols-3 gap-px">
+		<div class="work-grid mt-6">
 			<ng-container *ngFor="let item of portfolio">
 				<a
 					*ngIf="item.permalink; else plainTile"
 					[href]="item.permalink"
 					target="_blank"
 					rel="noopener noreferrer"
-					class="relative block aspect-[3/4] overflow-hidden bg-neutral-900"
+					class="work-tile"
 					[attr.aria-label]="item.title || 'Tattoo by Wo Hu'"
 				>
 					<ng-container *ngTemplateOutlet="tile; context: { $implicit: item }"></ng-container>
 				</a>
 				<ng-template #plainTile>
-					<div class="relative aspect-[3/4] overflow-hidden bg-neutral-900">
+					<div class="work-tile">
 						<ng-container *ngTemplateOutlet="tile; context: { $implicit: item }"></ng-container>
 					</div>
 				</ng-template>
@@ -195,7 +195,6 @@
 				*ngIf="item.imageUrl; else mediaPlaceholder"
 				[src]="item.imageUrl"
 				[alt]="item.title || 'Tattoo by Wo Hu'"
-				class="h-full w-full object-cover object-center"
 				loading="lazy"
 				(error)="onImageError($event)"
 			/>

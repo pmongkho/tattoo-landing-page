@@ -1,3 +1,4 @@
+using dotnet_server._Controllers;
 using dotnet_server._Data;
 using dotnet_server._Integrations;
 using dotnet_server._Models;
@@ -52,7 +53,11 @@ public class InstagramSyncService(AppDbContext db, InstagramClient instagram, In
     private async Task SaveViewCountsAsync(string token, CancellationToken ct)
     {
         var candidates = await db.InstagramMedia.Where(x => x.Visible).ToListAsync(ct);
-        var shown = candidates.OrderByDescending(x => x.Pinned).ThenByDescending(x => x.PublishedAt).Take(60);
+        var shown = candidates
+            .OrderByDescending(x => x.LikeCount.HasValue)
+            .ThenByDescending(x => x.LikeCount ?? 0)
+            .ThenByDescending(x => x.PublishedAt)
+            .Take(InstagramController.PublicGalleryLimit);
         foreach (var item in shown)
         {
             try
