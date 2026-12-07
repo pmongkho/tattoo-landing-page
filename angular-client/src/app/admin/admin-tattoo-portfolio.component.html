@@ -1,0 +1,20 @@
+<div class="mx-auto max-w-3xl space-y-6 p-4 sm:p-6">
+  <a routerLink="/admin/dashboard" class="underline">Dashboard</a>
+  <h1 class="text-2xl">Tattoo portfolio</h1>
+  <p class="text-sm text-zinc-600">Photos shown on the public portfolio page. Captions are optional and stay on one line.</p>
+  <label class="block">
+    <span class="mb-2 block text-sm">Upload photos</span>
+    <input type="file" accept="image/jpeg,image/png,image/webp" multiple (change)="upload($event)" [disabled]="busy" class="block w-full text-sm" />
+  </label>
+  <p role="status">{{ busy ? 'Working…' : message }}</p>
+  <div *ngFor="let item of items; let i = index" class="space-y-3 border border-zinc-700 p-3">
+    <img [src]="imageUrl(item.id)" [alt]="item.caption || 'Portfolio photo'" class="mx-auto block h-auto max-h-40 w-auto max-w-full object-contain" [style.max-width]="'min(100%, ' + item.width + 'px)'" loading="lazy" />
+    <input [(ngModel)]="item.caption" maxlength="140" placeholder="Optional caption" class="w-full border border-zinc-700 bg-black p-2 text-zinc-100 placeholder:text-zinc-500" />
+    <div class="flex flex-wrap gap-4 text-sm">
+      <button type="button" (click)="saveCaption(item)" [disabled]="busy" class="underline">Save caption</button>
+      <button type="button" (click)="move(i, -1)" [disabled]="busy || i === 0" class="underline">Move up</button>
+      <button type="button" (click)="move(i, 1)" [disabled]="busy || i === items.length - 1" class="underline">Move down</button>
+      <button type="button" (click)="remove(item)" [disabled]="busy" class="underline">Delete</button>
+    </div>
+  </div>
+</div>

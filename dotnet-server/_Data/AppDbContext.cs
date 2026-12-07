@@ -1,5 +1,6 @@
 using dotnet_server._Models;
 using dotnet_server._Models.Square;
+using dotnet_server._Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -16,6 +17,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
     public DbSet<InstagramMedia> InstagramMedia => Set<InstagramMedia>();
     public DbSet<InstagramCredential> InstagramCredentials => Set<InstagramCredential>();
     public DbSet<InstagramProfile> InstagramProfiles => Set<InstagramProfile>();
+    public DbSet<TattooPortfolioImage> TattooPortfolioImages => Set<TattooPortfolioImage>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -32,6 +34,15 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
             entity.Property(x => x.Id).ValueGeneratedNever();
             entity.Property(x => x.Image).IsRequired();
             entity.Property(x => x.ContentType).HasMaxLength(80);
+        });
+        builder.Entity<TattooPortfolioImage>(entity =>
+        {
+            entity.Property(x => x.Caption).HasMaxLength(PortfolioImageProcessor.MaxCaptionLength);
+            entity.Property(x => x.ContentType).HasMaxLength(40);
+            entity.Property(x => x.SourceName).HasMaxLength(180);
+            entity.Property(x => x.Image).IsRequired();
+            entity.HasIndex(x => x.SortOrder);
+            entity.HasIndex(x => x.SourceName).IsUnique();
         });
 
         builder.Entity<Consultation>(entity =>
