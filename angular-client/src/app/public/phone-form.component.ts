@@ -53,7 +53,8 @@ export class PhoneFormComponent {
   form = this.fb.group({
     name: ['', [Validators.required, Validators.pattern(/^\s*[A-Za-z]+(?:[ '-][A-Za-z]+)+\s*$/)]],
     phoneNumber: ['', [Validators.required, usPhoneValidator]],
-    smsConsent: [false, [Validators.requiredTrue]]
+    smsConsent: [false, [Validators.requiredTrue]],
+    agreedToBookingPolicy: [false, [Validators.requiredTrue]]
   });
 
   constructor(private readonly api: ApiService) {}
@@ -66,12 +67,13 @@ export class PhoneFormComponent {
 
     this.api.submitConsultation({
       name: this.form.value.name,
-      phoneNumber: this.form.value.phoneNumber
+      phoneNumber: this.form.value.phoneNumber,
+      agreedToBookingPolicy: this.form.value.agreedToBookingPolicy
     }).subscribe({
       next: () => {
         this.submitState = 'success';
         this.isSubmitting = false;
-        this.form.reset({ smsConsent: false });
+        this.form.reset({ smsConsent: false, agreedToBookingPolicy: false });
       },
       error: () => {
         this.submitState = 'error';

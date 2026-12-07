@@ -6,6 +6,7 @@ import { AdminConsultationsComponent } from './admin/admin-consultations.compone
 import { AdminMediaManagerComponent } from './admin/admin-media-manager.component';
 import { PhoneFormComponent } from './public/phone-form.component';
 import { TattooPortfolioComponent } from './public/tattoo-portfolio.component';
+import { BookingPolicyComponent } from './public/booking-policy.component';
 import { AdminTattooPortfolioComponent } from './admin/admin-tattoo-portfolio.component';
 import { adminGuard } from './core/auth.guard';
 
@@ -13,6 +14,8 @@ export const appRoutes: Routes = [
   { path: '', component: LandingPageComponent },
   { path: 'phone', component: PhoneFormComponent },
   { path: 'portfolio', component: TattooPortfolioComponent },
+  { path: 'policy', component: BookingPolicyComponent },
+  { path: 'faq', component: BookingPolicyComponent },
   { path: 'admin/login', component: AdminLoginComponent },
   { path: 'admin/dashboard', component: AdminDashboardComponent, canActivate: [adminGuard] },
   { path: 'admin/consultations', component: AdminConsultationsComponent, canActivate: [adminGuard] },

@@ -86,6 +86,18 @@
 				>
 			</label>
 
+			<div class="flex items-start gap-3 text-lg leading-7">
+				<input
+					id="phone-booking-policy"
+					type="checkbox"
+					formControlName="agreedToBookingPolicy"
+					class="mt-1 h-5 w-5 shrink-0 accent-black"
+				/>
+				<span>
+					<label for="phone-booking-policy">I've read and agree to the </label><a routerLink="/policy" class="underline underline-offset-2">Booking Policy</a>
+				</span>
+			</div>
+
 			<button
 				type="submit"
 				class="h-12 w-full rounded bg-[#1396c6] text-xl font-medium text-white transition hover:bg-[#1089b5] disabled:cursor-not-allowed disabled:opacity-60"

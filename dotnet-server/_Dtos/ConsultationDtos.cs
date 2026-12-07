@@ -13,4 +13,7 @@ public class CreateConsultationRequest
 
     [MaxLength(80)]
     public string? Timeline { get; set; }
+
+    // Checked on the request only. Storing it would need a new column.
+    public bool AgreedToBookingPolicy { get; set; }
 }
