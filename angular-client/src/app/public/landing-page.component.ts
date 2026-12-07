@@ -43,6 +43,7 @@ export class LandingPageComponent {
 			],
 			phoneNumber: ['', [Validators.required, Validators.pattern(/^\+?1?[\s.-]?(?:\([2-9]\d{2}\)|[2-9]\d{2})[\s.-]?\d{3}[\s.-]?\d{4}$/)]],
 			timeline: ['', [Validators.required]],
+			agreedToBookingPolicy: [false, [Validators.requiredTrue]],
 		})
 	}
 
@@ -75,7 +76,7 @@ export class LandingPageComponent {
 			next: () => {
 				this.submitState = 'success'
 				this.isSubmitting = false
-				this.form.reset({ timeline: '' })
+				this.form.reset({ timeline: '', agreedToBookingPolicy: false })
 			},
 			error: () => {
 				this.submitState = 'error'

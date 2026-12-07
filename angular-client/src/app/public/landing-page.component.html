@@ -92,9 +92,29 @@
 					>
 				</label>
 
+				<div class="flex items-start gap-3 text-base leading-6">
+					<input
+						id="booking-policy"
+						type="checkbox"
+						formControlName="agreedToBookingPolicy"
+						class="mt-1 h-5 w-5 shrink-0 accent-black"
+					/>
+					<span>
+						<label for="booking-policy">I've read and agree to the </label><a routerLink="/policy" class="underline underline-offset-2">Booking Policy</a>
+					</span>
+				</div>
+				<p
+					*ngIf="
+						form.get('agreedToBookingPolicy')?.invalid &&
+						(form.get('agreedToBookingPolicy')?.dirty || form.get('agreedToBookingPolicy')?.touched)
+					"
+					class="text-sm text-rose-700"
+					>Please agree to the Booking Policy.</p
+				>
+
 				<button
 					type="submit"
-					class="h-14 w-full border border-slate-400 bg-slate-200 text-sm uppercase tracking-[0.18em] transition hover:bg-slate-100"
+					class="h-14 w-full border border-slate-400 bg-slate-200 text-sm uppercase tracking-[0.18em] transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
 					[disabled]="form.invalid || isSubmitting"
 					>Connect With Wo Hu →</button
 				>
@@ -155,6 +175,11 @@
 				>Portfolio</a
 			>
 			<a
+				routerLink="/policy"
+				class="mt-4 w-full border border-white py-3 text-center text-xl uppercase tracking-[0.14em]"
+				>Booking Policy</a
+			>
+			<a
 				href="#form"
 				class="mt-4 w-full bg-white py-3 text-center text-xl uppercase tracking-[0.14em] text-black"
 				>Book Now</a
@@ -192,7 +217,10 @@
 			alt="Wo Hu logo"
 			class="h-full w-full object-contain"
 		/>
-		<a routerLink="/portfolio" class="mt-8 text-sm uppercase tracking-[0.16em] text-slate-600">Portfolio</a>
+		<nav class="mt-8 flex flex-col items-center gap-4" aria-label="Footer">
+			<a routerLink="/portfolio" class="text-sm uppercase tracking-[0.16em] text-slate-700">Portfolio</a>
+			<a routerLink="/policy" class="text-sm uppercase tracking-[0.16em] text-slate-700">Booking Policy</a>
+		</nav>
 		<div class="mt-14 flex items-center space-x-8 gap-10 text-slate-700">
 			<a
 				href="https://www.instagram.com/wohu.tattoo/"

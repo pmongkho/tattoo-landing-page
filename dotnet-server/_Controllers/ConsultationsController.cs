@@ -29,6 +29,11 @@ public class ConsultationsController(
             return ValidationProblem(detail: "Please provide a valid US phone number.");
         }
 
+        if (!request.AgreedToBookingPolicy)
+        {
+            return ValidationProblem(detail: "Please agree to the Booking Policy.");
+        }
+
         var consultation = new Consultation
         {
             Name = trimmedName,

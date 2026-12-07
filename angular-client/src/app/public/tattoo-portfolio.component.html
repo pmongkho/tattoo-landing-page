@@ -1,7 +1,10 @@
 <div [class]="embedded ? '' : 'flex h-[100dvh] flex-col bg-white text-[#111111] sm:block sm:h-auto sm:min-h-screen'">
   <main [class]="embedded ? '' : 'min-h-0 flex-1 overflow-y-auto py-10 sm:overflow-visible'">
     <div *ngIf="!embedded" class="mx-auto w-full max-w-5xl px-4">
-      <a routerLink="/" class="text-sm uppercase tracking-[0.16em] text-slate-600">Wo Hu</a>
+      <nav class="flex items-center justify-between gap-4 text-sm uppercase tracking-[0.16em]" aria-label="Site">
+        <a routerLink="/" class="text-slate-700">Wo Hu</a>
+        <a routerLink="/policy" class="text-slate-700 underline underline-offset-4">Booking Policy</a>
+      </nav>
       <h1 class="mt-8 text-center text-5xl tracking-[0.08em] sm:text-6xl">PORTFOLIO</h1>
       <div class="mx-auto mt-2 h-[2px] w-24 bg-[#2f2f2f]"></div>
       <p class="mt-6 text-center text-slate-600">Selected work from the studio.</p>
