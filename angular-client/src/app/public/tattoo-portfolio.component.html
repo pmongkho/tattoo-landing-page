@@ -1,6 +1,6 @@
-<div class="flex h-[100dvh] flex-col bg-white text-[#111111] sm:block sm:h-auto sm:min-h-screen">
-  <main class="min-h-0 flex-1 overflow-y-auto py-10 sm:overflow-visible">
-    <div class="mx-auto w-full max-w-5xl px-4">
+<div [class]="embedded ? '' : 'flex h-[100dvh] flex-col bg-white text-[#111111] sm:block sm:h-auto sm:min-h-screen'">
+  <main [class]="embedded ? '' : 'min-h-0 flex-1 overflow-y-auto py-10 sm:overflow-visible'">
+    <div *ngIf="!embedded" class="mx-auto w-full max-w-5xl px-4">
       <a routerLink="/" class="text-sm uppercase tracking-[0.16em] text-slate-600">Wo Hu</a>
       <h1 class="mt-8 text-center text-5xl tracking-[0.08em] sm:text-6xl">PORTFOLIO</h1>
       <div class="mx-auto mt-2 h-[2px] w-24 bg-[#2f2f2f]"></div>
@@ -8,6 +8,8 @@
       <p *ngIf="unavailable" class="mt-10 text-center" role="status">The portfolio is temporarily unavailable.</p>
       <p *ngIf="!unavailable && !items.length" class="mt-10 text-center text-slate-600">New work from the studio will be shown here.</p>
     </div>
+    <p *ngIf="embedded && unavailable" class="mt-8 text-center text-white/70" role="status">The portfolio is temporarily unavailable.</p>
+    <p *ngIf="embedded && !unavailable && !items.length" class="mt-8 text-center text-white/70">New work from the studio will be shown here.</p>
     <div class="work-grid mt-6" *ngIf="items.length">
       <button type="button" *ngFor="let item of items; let first = first" class="work-tile" (click)="open(item)" aria-label="Open photo">
         <img
@@ -20,7 +22,7 @@
         />
       </button>
     </div>
-    <div class="mx-auto w-full max-w-5xl px-4">
+    <div *ngIf="!embedded" class="mx-auto w-full max-w-5xl px-4">
       <div class="mx-auto mt-12 w-full max-w-[620px] bg-black px-6 py-8">
         <div class="flex w-full flex-col">
           <a href="/#form" class="mt-4 w-full bg-white py-3 text-center text-xl uppercase tracking-[0.14em] text-black">Book Now</a>
@@ -28,7 +30,7 @@
       </div>
     </div>
   </main>
-  <div class="bg-black px-4 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:hidden">
+  <div *ngIf="!embedded" class="bg-black px-4 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:hidden">
     <div class="mx-auto flex w-full max-w-[620px] flex-col">
       <a href="/#form" class="mt-4 w-full bg-white py-3 text-center text-xl uppercase tracking-[0.14em] text-black">Book Now</a>
     </div>

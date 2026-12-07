@@ -1,4 +1,4 @@
-import { Component, HostListener } from '@angular/core';
+import { Component, HostListener, Input } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { ApiService, TattooPortfolioItem } from '../core/api.service';
@@ -11,6 +11,7 @@ import { environment } from '../../environments/environment';
   templateUrl: './tattoo-portfolio.component.html'
 })
 export class TattooPortfolioComponent {
+  @Input() embedded = false;
   items: TattooPortfolioItem[] = [];
   unavailable = false;
   selected: TattooPortfolioItem | null = null;
