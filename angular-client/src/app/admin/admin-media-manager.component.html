@@ -3,7 +3,23 @@
 
       <section class="bg-zinc-900 p-4 rounded space-y-4 text-zinc-100">
         <h2 class="text-xl">Instagram posts</h2>
-        <p class="text-sm">The homepage shows every visible post, newest first, with featured posts kept at the front. Clear Visible to hide a post. Instagram does not report which posts are pinned in the app, so Feature is the pin.</p>
+        <p class="text-sm">Pinned posts stay at the front of the homepage, in the order below. The other slots, up to 10, are the most-liked posts. Clear Visible to hide a post.</p>
+        <div class="space-y-3 border border-zinc-700 p-3">
+          <h3 class="text-lg">Pin to homepage</h3>
+          <label class="block text-sm">Instagram post or Reel link
+            <input [(ngModel)]="pinUrl" placeholder="https://www.instagram.com/reel/..." class="mt-1 w-full border border-zinc-700 bg-black p-2 text-zinc-100 placeholder:text-zinc-400" />
+          </label>
+          <label *ngIf="needsCover" class="block text-sm">Cover image
+            <input type="file" accept="image/jpeg,image/png,image/webp" (change)="onCoverSelected($event)" class="mt-1 block w-full text-sm" />
+          </label>
+          <button type="button" (click)="submitPin()" [disabled]="instagramBusy || !pinUrl" class="bg-white px-4 py-2 text-black">Pin</button>
+          <div *ngFor="let item of pinnedItems(); let i = index" class="flex flex-wrap items-center gap-3 border border-zinc-700 p-2">
+            <span class="min-w-0 flex-1 truncate text-sm">{{ item.caption || item.permalink || item.id }}</span>
+            <button type="button" (click)="movePin(i, -1)" [disabled]="instagramBusy || i === 0" class="underline">Up</button>
+            <button type="button" (click)="movePin(i, 1)" [disabled]="instagramBusy || i === pinnedItems().length - 1" class="underline">Down</button>
+            <button type="button" (click)="unpin(item)" [disabled]="instagramBusy" class="underline">Unpin</button>
+          </div>
+        </div>
         <p class="text-sm">You are signed in as an administrator. Keep the Instagram access token in backend environment settings.</p>
         <button (click)="loadInstagram()" [disabled]="instagramBusy" class="px-4 py-2 bg-white text-black rounded">Load gallery</button>
         <button (click)="syncInstagram()" [disabled]="instagramBusy" class="ml-2 px-4 py-2 border rounded">Sync Instagram now</button>
@@ -13,7 +29,7 @@
           <p class="truncate">{{ item.caption || 'Instagram post' }}</p>
           <p class="text-xs uppercase tracking-wide text-zinc-400">{{ item.mediaType }}<span *ngIf="item.isReel"> · Reel</span><span *ngIf="item.isPortrait"> · Auto portrait</span></p>
           <label class="mr-4"><input type="checkbox" [(ngModel)]="item.visible" /> Visible</label>
-          <label class="mr-4"><input type="checkbox" [(ngModel)]="item.pinned" /> Feature</label>
+          <label class="mr-4"><input type="checkbox" [(ngModel)]="item.pinned" (change)="togglePin(item)" /> Pin to homepage</label>
           <button (click)="saveInstagram(item)" [disabled]="instagramBusy" class="ml-4 underline">Save post</button>
         </div>
       </section>

@@ -212,6 +212,22 @@ public class InstagramClient(HttpClient http, IOptions<InstagramOptions> options
         return await DownloadImageAsync(pictureUrl, ct, 0);
     }
 
+    public async Task<(byte[] Bytes, string ContentType)?> TryDownloadOembedThumbnailAsync(string? accessToken, string permalink, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(accessToken) || !IsHttps(permalink)) return null;
+        var version = options.Value.ApiVersion?.Trim() ?? "";
+        if (!System.Text.RegularExpressions.Regex.IsMatch(version, @"^v\d+\.\d+$")) return null;
+        var path = $"https://graph.facebook.com/{version}/instagram_oembed?url={Uri.EscapeDataString(permalink)}&omitscript=true";
+        using var request = new HttpRequestMessage(HttpMethod.Get, path);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        using var response = await http.SendAsync(request, ct);
+        if (!response.IsSuccessStatusCode) return null;
+        using var json = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
+        var thumbnail = Text(json.RootElement, "thumbnail_url");
+        if (!IsHttps(thumbnail)) return null;
+        return await DownloadImageAsync(thumbnail, ct, 0);
+    }
+
     private async Task<(byte[] Bytes, string ContentType)?> DownloadImageAsync(string url, CancellationToken ct, int hops)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, url);

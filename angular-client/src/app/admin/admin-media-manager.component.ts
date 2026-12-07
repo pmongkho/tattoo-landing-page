@@ -37,6 +37,74 @@ export class AdminMediaManagerComponent {
     });
   }
 
+  pinUrl = '';
+  needsCover = false;
+  coverFile: File | null = null;
+
+  pinnedItems(): InstagramAdminItem[] {
+    return this.instagramItems
+      .filter(item => item.pinned)
+      .sort((a, b) => a.displayOrder - b.displayOrder || a.id.localeCompare(b.id));
+  }
+
+  togglePin(item: InstagramAdminItem): void {
+    if (item.pinned) {
+      const others = this.instagramItems.filter(x => x.pinned && x.id !== item.id);
+      item.displayOrder = others.reduce((max, x) => Math.max(max, x.displayOrder), -1) + 1;
+    }
+    this.saveInstagram(item);
+  }
+
+  unpin(item: InstagramAdminItem): void {
+    item.pinned = false;
+    this.saveInstagram(item);
+  }
+
+  movePin(index: number, delta: number): void {
+    const list = this.pinnedItems();
+    const next = index + delta;
+    if (next < 0 || next >= list.length) return;
+    const copy = list.slice();
+    const [item] = copy.splice(index, 1);
+    copy.splice(next, 0, item);
+    copy.forEach((entry, position) => entry.displayOrder = position);
+    this.instagramBusy = true;
+    this.api.reorderInstagramPins(copy.map(entry => entry.id)).subscribe({
+      next: () => { this.instagramBusy = false; this.instagramMessage = 'Pin order saved.'; },
+      error: error => this.instagramError(error)
+    });
+  }
+
+  onCoverSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    this.coverFile = input.files?.[0] ?? null;
+  }
+
+  submitPin(): void {
+    const data = new FormData();
+    data.append('permalink', this.pinUrl.trim());
+    if (this.coverFile) data.append('cover', this.coverFile, this.coverFile.name);
+    this.instagramBusy = true;
+    this.api.pinInstagramPost(data).subscribe({
+      next: () => {
+        this.pinUrl = '';
+        this.coverFile = null;
+        this.needsCover = false;
+        this.instagramMessage = 'Pinned to the homepage.';
+        this.loadInstagram();
+      },
+      error: error => {
+        if (error.status === 422) {
+          this.instagramBusy = false;
+          this.needsCover = true;
+          this.instagramMessage = error.error?.detail || 'Instagram did not return this post. Upload a cover image.';
+          return;
+        }
+        this.instagramError(error);
+      }
+    });
+  }
+
   saveInstagram(item: InstagramAdminItem): void {
     this.instagramBusy = true;
     this.api.updateInstagramMedia(item).subscribe({

@@ -19,4 +19,9 @@ public class InstagramMedia
     public int DisplayOrder { get; set; }
     public int? LikeCount { get; set; }
     public int? ViewCount { get; set; }
+    // A pin created from a pasted link, with its cover stored here instead of an Instagram CDN file.
+    public bool IsManual { get; set; }
+    public string? CoverContentType { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore]
+    public byte[]? CoverImage { get; set; }
 }

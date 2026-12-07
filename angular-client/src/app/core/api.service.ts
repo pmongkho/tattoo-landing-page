@@ -23,6 +23,12 @@ export class ApiService {
       visible: item.visible, pinned: item.pinned, displayOrder: item.displayOrder, portraitOverride: item.portraitOverride
     });
   }
+  pinInstagramPost(data: FormData) {
+    return this.http.post<{ id: string; created: boolean }>(`${this.api}/portfolio/manage/pin`, data);
+  }
+  reorderInstagramPins(ids: string[]) {
+    return this.http.post(`${this.api}/portfolio/manage/pins/order`, { ids });
+  }
 
   getTattooDeals() { return this.http.get<TattooDeal[]>(`${this.api}/tattoo-deals`); }
   submitConsultation(payload: unknown) { return this.http.post(`${this.api}/consultations`, payload); }
