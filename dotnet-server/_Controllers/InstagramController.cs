@@ -182,6 +182,8 @@ public class InstagramController(AppDbContext db, IOptions<InstagramOptions> opt
     [HttpPost("sync")]
     public async Task<IActionResult> Sync(CancellationToken ct)
     {
+        if (!options.Value.SyncEnabled)
+            return Problem("Instagram sync is off. Set Instagram__SyncEnabled=true to turn it on.", statusCode: 503);
         if (string.IsNullOrWhiteSpace(options.Value.AccessToken))
             return Problem(options.Value.UsesFacebookLogin()
                 ? "Set Instagram__AccessToken and Instagram__UserId on the backend, then restart it."

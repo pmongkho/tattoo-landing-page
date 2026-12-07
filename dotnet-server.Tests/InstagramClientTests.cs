@@ -7,6 +7,12 @@ using Xunit;
 public class InstagramClientTests
 {
     [Fact]
+    public void SyncStaysOffUntilTheFlagIsSet()
+    {
+        Assert.False(new InstagramOptions().SyncEnabled);
+    }
+
+    [Fact]
     public async Task MapsImagesReelsAndCarouselChildrenWithoutExposingTokenInUrl()
     {
         var handler = new Handler("""

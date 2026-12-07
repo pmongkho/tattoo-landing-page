@@ -9,6 +9,14 @@ public class InstagramSyncWorker(IServiceScopeFactory scopes, IOptions<Instagram
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        if (!options.Value.SyncEnabled)
+        {
+            logger.LogInformation("Instagram sync is off. Set Instagram__SyncEnabled=true to refresh saved posts.");
+            try { await Task.Delay(Timeout.Infinite, stoppingToken); }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { }
+            return;
+        }
+
         while (!stoppingToken.IsCancellationRequested)
         {
             if (!string.IsNullOrWhiteSpace(options.Value.AccessToken))
@@ -22,7 +30,7 @@ public class InstagramSyncWorker(IServiceScopeFactory scopes, IOptions<Instagram
                 catch (InstagramGraphException ex) when (ex.TokenRejected && options.Value.UsesFacebookLogin())
                 {
                     logger.LogError(
-                        "The Facebook Page access token was rejected by graph.facebook.com (HTTP {Status}, Graph error {Code}) for Instagram user {UserId}. The token was not refreshed. Saved posts were kept; the homepage shows those posts, or the built-in photos when none are cached. Set a new Page token in Instagram__AccessToken.",
+                        "The Facebook Page access token was rejected by graph.facebook.com (HTTP {Status}, Graph error {Code}) for Instagram user {UserId}. The token was not refreshed. Saved posts were kept. Set a new Page token in Instagram__AccessToken.",
                         (int?)ex.StatusCode, ex.GraphCode, options.Value.UserId);
                 }
                 catch (InstagramGraphException ex)
