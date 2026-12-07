@@ -100,6 +100,7 @@ builder.Logging.AddFilter("System.Net.Http.HttpClient.InstagramClient", LogLevel
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<InstagramTokenService>();
 builder.Services.AddScoped<InstagramSyncService>();
+builder.Services.AddScoped<HomepagePinService>();
 builder.Services.AddHostedService<InstagramSyncWorker>();
 
 builder.Services.AddControllers().AddJsonOptions(options =>

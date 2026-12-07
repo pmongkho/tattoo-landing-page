@@ -193,7 +193,7 @@
 		<ng-template #tile let-item>
 			<img
 				*ngIf="item.imageUrl; else mediaPlaceholder"
-				[src]="item.imageUrl"
+				[src]="tileImage(item)"
 				[alt]="item.title || 'Tattoo by Wo Hu'"
 				loading="lazy"
 				(error)="onImageError($event)"

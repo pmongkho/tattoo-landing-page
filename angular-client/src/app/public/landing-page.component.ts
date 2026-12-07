@@ -73,6 +73,11 @@ export class LandingPageComponent {
 		})
 	}
 
+	tileImage(item: PortfolioItem): string {
+		const url = item.imageUrl ?? ''
+		return url.startsWith('/') ? `${environment.apiBaseUrl}${url}` : url
+	}
+
 	isVideo(item: PortfolioItem): boolean {
 		return item.mediaType === 'VIDEO' || !!item.isReel
 	}

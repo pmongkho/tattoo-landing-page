@@ -12,7 +12,7 @@ namespace dotnet_server._Controllers;
 [ApiController]
 [Route("api/portfolio")]
 public class InstagramController(AppDbContext db, IOptions<InstagramOptions> options, InstagramSyncService sync,
-    ILogger<InstagramController> logger) : ControllerBase
+    HomepagePinService pins, ILogger<InstagramController> logger) : ControllerBase
 {
     public const int PublicGalleryLimit = 10;
 
@@ -25,20 +25,25 @@ public class InstagramController(AppDbContext db, IOptions<InstagramOptions> opt
 
         try
         {
-            // Most liked first. Ties, and posts with no like_count, fall back to newest.
+            // Pinned posts stay first, in the owner's order. The other slots are the most liked.
             // Hidden posts are excluded. Portrait flags are not used for this grid.
             var rows = await db.InstagramMedia.AsNoTracking().Where(x => x.Visible).ToListAsync(ct);
-            var items = rows
+            var tiles = rows
                 .GroupBy(x => string.IsNullOrWhiteSpace(x.Permalink) ? x.Id : x.Permalink)
                 .Select(ToTile)
+                .ToList();
+            var pinned = tiles.Where(x => x.Pinned).OrderBy(x => x.DisplayOrder).ThenBy(x => x.Id);
+            var liked = tiles.Where(x => !x.Pinned)
                 .OrderByDescending(x => x.LikeCount.HasValue)
                 .ThenByDescending(x => x.LikeCount ?? 0)
-                .ThenByDescending(x => x.PublishedAt).ThenBy(x => x.Id)
-                .Take(PublicGalleryLimit)
+                .ThenByDescending(x => x.PublishedAt).ThenBy(x => x.Id);
+            var items = pinned.Concat(liked).Take(PublicGalleryLimit)
                 .Select(x => new
                 {
                     x.Id,
-                    imageUrl = DisplayImage(x.MediaType, x.MediaUrl, x.ThumbnailUrl),
+                    imageUrl = x.CoverImage is { Length: > 0 }
+                        ? $"/api/portfolio/media/{Uri.EscapeDataString(x.Id)}/cover"
+                        : DisplayImage(x.MediaType, x.MediaUrl, x.ThumbnailUrl),
                     x.MediaType,
                     x.IsReel,
                     title = Title(x.Caption),
@@ -76,7 +81,8 @@ public class InstagramController(AppDbContext db, IOptions<InstagramOptions> opt
             Permalink = cover.Permalink,
             Pinned = pinned,
             PublishedAt = group.Max(x => x.PublishedAt),
-            DisplayOrder = group.Min(x => x.DisplayOrder),
+            DisplayOrder = group.Where(x => x.Pinned).Select(x => (int?)x.DisplayOrder).Min() ?? group.Min(x => x.DisplayOrder),
+            CoverImage = group.Select(x => x.CoverImage).FirstOrDefault(x => x is { Length: > 0 }),
             LikeCount = MaxCount(group.Select(x => x.LikeCount)),
             ViewCount = MaxCount(group.Select(x => x.ViewCount))
         };
@@ -140,6 +146,38 @@ public class InstagramController(AppDbContext db, IOptions<InstagramOptions> opt
         return NoContent();
     }
 
+    [HttpGet("media/{id}/cover")]
+    public async Task<IActionResult> Cover(string id, CancellationToken ct)
+    {
+        var row = await db.InstagramMedia.AsNoTracking()
+            .Where(x => x.Id == id)
+            .Select(x => new { x.CoverImage, x.CoverContentType })
+            .FirstOrDefaultAsync(ct);
+        if (row?.CoverImage is not { Length: > 0 }) return NotFound();
+        Response.Headers.CacheControl = "public, max-age=86400";
+        return File(row.CoverImage, string.IsNullOrWhiteSpace(row.CoverContentType) ? "image/webp" : row.CoverContentType);
+    }
+
+    [Authorize(Roles = "Admin")]
+    [HttpPost("manage/pin")]
+    [RequestSizeLimit(20_000_000)]
+    public async Task<IActionResult> Pin([FromForm] string? permalink, [FromForm] IFormFile? cover, CancellationToken ct)
+    {
+        await using var stream = cover?.OpenReadStream();
+        var outcome = await pins.PinAsync(permalink, stream, ct);
+        if (outcome.Ok) return Ok(new { id = outcome.Id, created = outcome.Created });
+        return Problem(outcome.Error, statusCode: outcome.NeedsCover ? 422 : 400);
+    }
+
+    [Authorize(Roles = "Admin")]
+    [HttpPost("manage/pins/order")]
+    public async Task<IActionResult> OrderPins(PinOrderRequest request, CancellationToken ct)
+    {
+        if (request.Ids is null || !await pins.ReorderAsync(request.Ids, ct))
+            return Problem("Send every pinned post id, once.", statusCode: 400);
+        return NoContent();
+    }
+
     [Authorize(Roles = "Admin")]
     [HttpPost("sync")]
     public async Task<IActionResult> Sync(CancellationToken ct)
@@ -154,6 +192,7 @@ public class InstagramController(AppDbContext db, IOptions<InstagramOptions> opt
     }
 
     public record GallerySettings(bool Visible, bool Pinned, int DisplayOrder, bool? PortraitOverride);
+    public record PinOrderRequest(string[] Ids);
 
     // Video files are not used as <img> sources. Cover images and thumbnails are.
     internal static string? DisplayImage(string mediaType, string mediaUrl, string? thumbnailUrl)
