@@ -14,6 +14,8 @@ public class InstagramOptions
     public string AccessToken { get; set; } = "";
     public string ApiVersion { get; set; } = CurrentApiVersion;
     public int SyncMinutes { get; set; } = 30;
+    // Off by default so a homepage that shows the curated portfolio does not call Graph.
+    public bool SyncEnabled { get; set; }
     // "facebook" uses Instagram API with Facebook Login on graph.facebook.com.
     // "instagram" uses Instagram API with Instagram Login on graph.instagram.com.
     // Empty selects facebook when UserId is set, and instagram otherwise.
