@@ -1,28 +1,26 @@
 <div class="flex h-[100dvh] flex-col bg-white text-[#111111] sm:block sm:h-auto sm:min-h-screen">
-  <main class="min-h-0 flex-1 overflow-y-auto px-4 py-10 sm:overflow-visible">
-    <div class="mx-auto w-full max-w-5xl">
+  <main class="min-h-0 flex-1 overflow-y-auto py-10 sm:overflow-visible">
+    <div class="mx-auto w-full max-w-5xl px-4">
       <a routerLink="/" class="text-sm uppercase tracking-[0.16em] text-slate-600">Wo Hu</a>
       <h1 class="mt-8 text-center text-5xl tracking-[0.08em] sm:text-6xl">PORTFOLIO</h1>
       <div class="mx-auto mt-2 h-[2px] w-24 bg-[#2f2f2f]"></div>
       <p class="mt-6 text-center text-slate-600">Selected work from the studio.</p>
       <p *ngIf="unavailable" class="mt-10 text-center" role="status">The portfolio is temporarily unavailable.</p>
       <p *ngIf="!unavailable && !items.length" class="mt-10 text-center text-slate-600">New work from the studio will be shown here.</p>
-      <div class="mt-10 grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-3">
-        <figure *ngFor="let item of items; let first = first" class="min-w-0">
-          <button type="button" class="block w-full" (click)="open(item)" aria-label="Open photo">
-            <img
-              [src]="imageUrl(item.id)"
-              alt="Tattoo by Wo Hu"
-              [attr.width]="item.width"
-              [attr.height]="item.height"
-              class="mx-auto block h-auto w-auto max-w-full bg-slate-100 object-contain"
-              [style.max-width]="'min(100%, ' + item.width + 'px)'"
-              [attr.loading]="first ? 'eager' : 'lazy'"
-              decoding="async"
-            />
-          </button>
-        </figure>
-      </div>
+    </div>
+    <div class="work-grid mt-6" *ngIf="items.length">
+      <button type="button" *ngFor="let item of items; let first = first" class="work-tile" (click)="open(item)" aria-label="Open photo">
+        <img
+          [src]="imageUrl(item.id)"
+          alt="Tattoo by Wo Hu"
+          [attr.width]="item.width"
+          [attr.height]="item.height"
+          [attr.loading]="first ? 'eager' : 'lazy'"
+          decoding="async"
+        />
+      </button>
+    </div>
+    <div class="mx-auto w-full max-w-5xl px-4">
       <div class="mx-auto mt-12 w-full max-w-[620px] bg-black px-6 py-8">
         <div class="flex w-full flex-col">
           <a href="/#form" class="mt-4 w-full bg-white py-3 text-center text-xl uppercase tracking-[0.14em] text-black">Book Now</a>

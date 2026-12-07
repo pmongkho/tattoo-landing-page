@@ -1,6 +1,6 @@
 # Curated tattoo portfolio
 
-The public page is `/portfolio`. It is separate from the Instagram grid. Photos and optional one-line captions are stored in Render Postgres and served by the API, because the Render disk does not keep uploaded files. Captions stay in the admin. The public page does not show them. Book Now uses the same button as the home page and opens the consultation form at `/#form`.
+The public page is `/portfolio`. Its photo grid uses the same `.work-grid` and `.work-tile` styles as the homepage Instagram grid. Photos and optional one-line captions are stored in Render Postgres and served by the API, because the Render disk does not keep uploaded files. Captions stay in the admin. The public page does not show them. Book Now uses the same button as the home page and opens the consultation form at `/#form`.
 
 ## Admin
 

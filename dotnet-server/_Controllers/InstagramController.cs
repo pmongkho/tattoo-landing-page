@@ -25,13 +25,14 @@ public class InstagramController(AppDbContext db, IOptions<InstagramOptions> opt
 
         try
         {
-            // Graph /media is newest first. Featured posts stay at the front, like Instagram pins.
+            // Most liked first. Ties, and posts with no like_count, fall back to newest.
             // Hidden posts are excluded. Portrait flags are not used for this grid.
             var rows = await db.InstagramMedia.AsNoTracking().Where(x => x.Visible).ToListAsync(ct);
             var items = rows
                 .GroupBy(x => string.IsNullOrWhiteSpace(x.Permalink) ? x.Id : x.Permalink)
                 .Select(ToTile)
-                .OrderByDescending(x => x.Pinned)
+                .OrderByDescending(x => x.LikeCount.HasValue)
+                .ThenByDescending(x => x.LikeCount ?? 0)
                 .ThenByDescending(x => x.PublishedAt).ThenBy(x => x.Id)
                 .Take(PublicGalleryLimit)
                 .Select(x => new

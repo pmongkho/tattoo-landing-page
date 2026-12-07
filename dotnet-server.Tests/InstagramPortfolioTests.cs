@@ -33,6 +33,12 @@ public class InstagramPortfolioTests : IAsyncLifetime
             },
             new InstagramMedia
             {
+                Id = "twin", MediaUrl = "https://cdn.example/twin.jpg", MediaType = "IMAGE", Caption = "Same likes", LikeCount = 2241,
+                Permalink = "https://www.instagram.com/p/twin/", PublishedAt = DateTimeOffset.Parse("2026-10-06T00:00:00Z"),
+                SyncedAt = DateTimeOffset.UtcNow, Visible = true
+            },
+            new InstagramMedia
+            {
                 Id = "reel", MediaUrl = "https://cdn.example/reel.mp4", ThumbnailUrl = "https://cdn.example/reel.jpg",
                 MediaType = "VIDEO", IsReel = true, Pinned = true, Caption = new string('a', 180),
                 Permalink = "https://www.instagram.com/reel/abc/", PublishedAt = DateTimeOffset.Parse("2026-10-03T00:00:00Z"),
@@ -66,13 +72,15 @@ public class InstagramPortfolioTests : IAsyncLifetime
         var portfolio = JsonSerializer.Deserialize<PortfolioResponse>(body, new JsonSerializerOptions(JsonSerializerDefaults.Web));
         Assert.NotNull(portfolio);
         Assert.True(portfolio.Enabled);
-        Assert.Equal(new[] { "reel", "slide", "photo" }, portfolio.Items.Select(x => x.Id));
-        Assert.Equal("https://cdn.example/reel.jpg", portfolio.Items[0].ImageUrl);
-        Assert.True(portfolio.Items[0].IsReel);
-        Assert.Equal(140, portfolio.Items[0].Title.Length);
-        Assert.Equal("https://www.instagram.com/p/album/", portfolio.Items[1].Permalink);
-        Assert.Equal("IMAGE", portfolio.Items[1].MediaType);
-        Assert.Equal(2241, portfolio.Items[2].LikeCount);
+        Assert.Equal(new[] { "twin", "photo", "reel", "slide" }, portfolio.Items.Select(x => x.Id));
+        var reel = portfolio.Items.Single(x => x.Id == "reel");
+        Assert.Equal("https://cdn.example/reel.jpg", reel.ImageUrl);
+        Assert.True(reel.IsReel);
+        Assert.Equal(140, reel.Title.Length);
+        var slide = portfolio.Items.Single(x => x.Id == "slide");
+        Assert.Equal("https://www.instagram.com/p/album/", slide.Permalink);
+        Assert.Equal("IMAGE", slide.MediaType);
+        Assert.Equal(2241, portfolio.Items.Single(x => x.Id == "photo").LikeCount);
         Assert.DoesNotContain("hidden", portfolio.Items.Select(x => x.Id));
     }
 

@@ -13,3 +13,14 @@ body {
   font-family: 'Inter', system-ui, sans-serif;
   @apply bg-[#050507] text-zinc-100 antialiased;
 }
+
+/* Shared by the homepage Instagram grid and the curated portfolio. */
+.work-grid {
+  @apply mx-auto grid w-full max-w-[935px] grid-cols-3 gap-px bg-black;
+}
+.work-tile {
+  @apply relative block aspect-[3/4] w-full overflow-hidden border-0 bg-neutral-900 p-0;
+}
+.work-tile img {
+  @apply h-full w-full object-cover object-center;
+}
