@@ -14,7 +14,7 @@ namespace dotnet_server._Controllers;
 public class InstagramController(AppDbContext db, IOptions<InstagramOptions> options, InstagramSyncService sync,
     ILogger<InstagramController> logger) : ControllerBase
 {
-    public const int PublicGalleryLimit = 60;
+    public const int PublicGalleryLimit = 10;
 
     [HttpGet]
     public async Task<IActionResult> Get(CancellationToken ct)

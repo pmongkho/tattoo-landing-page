@@ -85,6 +85,43 @@ public class InstagramPortfolioTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task PublicGalleryKeepsOnlyTheTenMostLiked()
+    {
+        await using var host = new PortfolioApp("configured-token");
+        using var http = host.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
+        using (var scope = host.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            await db.Database.EnsureCreatedAsync();
+            for (var i = 0; i < 12; i++)
+            {
+                db.InstagramMedia.Add(new InstagramMedia
+                {
+                    Id = $"liked-{i:00}", MediaUrl = $"https://cdn.example/liked-{i}.jpg", MediaType = "IMAGE",
+                    LikeCount = 100 - i, Permalink = $"https://www.instagram.com/p/liked-{i}/",
+                    PublishedAt = DateTimeOffset.Parse("2026-01-01T00:00:00Z").AddDays(i),
+                    SyncedAt = DateTimeOffset.UtcNow, Visible = true
+                });
+            }
+            db.InstagramMedia.Add(new InstagramMedia
+            {
+                Id = "nolikes", MediaUrl = "https://cdn.example/nolikes.jpg", MediaType = "IMAGE",
+                Permalink = "https://www.instagram.com/p/nolikes/",
+                PublishedAt = DateTimeOffset.Parse("2026-12-01T00:00:00Z"),
+                SyncedAt = DateTimeOffset.UtcNow, Visible = true
+            });
+            await db.SaveChangesAsync();
+        }
+
+        var portfolio = await http.GetFromJsonAsync<PortfolioResponse>("/api/portfolio");
+        Assert.NotNull(portfolio);
+        Assert.Equal(10, portfolio.Items.Length);
+        Assert.Equal(Enumerable.Range(0, 10).Select(i => $"liked-{i:00}"), portfolio.Items.Select(x => x.Id));
+        Assert.Equal(Enumerable.Range(0, 10).Select(i => (int?)(100 - i)), portfolio.Items.Select(x => x.LikeCount));
+        Assert.DoesNotContain(portfolio.Items, x => x.LikeCount is null);
+    }
+
+    [Fact]
     public async Task MissingTokenDisablesGalleryEvenWhenCachedRowsExist()
     {
         await using var unconfigured = new PortfolioApp("");
