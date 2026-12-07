@@ -65,6 +65,25 @@ public class InstagramClientTests
     }
 
     [Fact]
+    public async Task ReelWithOnlyAThumbnailIsKeptAndRankedByLikes()
+    {
+        var handler = new Handler("""
+        {"data":[
+          {"id":"boosted","media_type":"VIDEO","media_product_type":"REELS","like_count":1501,"thumbnail_url":"https://cdn.example/boosted.jpg","caption":"Jaguar headdress","permalink":"https://www.instagram.com/reel/boosted/","timestamp":"2026-12-06T12:00:00+0000"},
+          {"id":"blank","media_type":"VIDEO","media_product_type":"REELS","like_count":9,"timestamp":"2026-12-06T11:00:00+0000"}
+        ]}
+        """);
+        var items = await Client(handler).FetchAsync(default);
+        var reel = Assert.Single(items);
+        Assert.Equal("boosted", reel.Id);
+        Assert.Equal("VIDEO", reel.MediaType);
+        Assert.True(reel.IsReel);
+        Assert.Equal(1501, reel.LikeCount);
+        Assert.Equal("https://cdn.example/boosted.jpg", reel.ThumbnailUrl);
+        Assert.Equal("https://cdn.example/boosted.jpg", reel.MediaUrl);
+    }
+
+    [Fact]
     public async Task RejectsNonHttpsMedia()
     {
         var handler = new Handler("""{"data":[{"id":"bad","media_type":"IMAGE","media_url":"javascript:alert(1)","timestamp":"2026-10-01T12:00:00Z"}]}""");

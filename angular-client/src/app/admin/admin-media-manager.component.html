@@ -1,7 +1,7 @@
 <div class="p-6 max-w-5xl mx-auto space-y-6">
       <h1 class="text-2xl">Media Dashboard</h1>
 
-      <section class="bg-zinc-900 p-4 rounded space-y-4">
+      <section class="bg-zinc-900 p-4 rounded space-y-4 text-zinc-100">
         <h2 class="text-xl">Instagram posts</h2>
         <p class="text-sm">The homepage shows every visible post, newest first, with featured posts kept at the front. Clear Visible to hide a post. Instagram does not report which posts are pinned in the app, so Feature is the pin.</p>
         <p class="text-sm">You are signed in as an administrator. Keep the Instagram access token in backend environment settings.</p>
@@ -18,10 +18,10 @@
         </div>
       </section>
 
-      <div class="bg-zinc-900 p-4 rounded space-y-3">
+      <div class="bg-zinc-900 p-4 rounded space-y-3 text-zinc-100">
         <h2 class="text-xl">Azure Blob Upload</h2>
         <p class="text-sm text-zinc-300">Paste a blob SAS upload URL, pick a file, and upload. Then copy the final blob URL into the fields below.</p>
-        <input [(ngModel)]="sasUrl" placeholder="https://...blob.core.windows.net/.../file.jpg?...SAS..." class="w-full p-2 bg-black border border-zinc-700" />
+        <input [(ngModel)]="sasUrl" placeholder="https://...blob.core.windows.net/.../file.jpg?...SAS..." class="w-full p-2 bg-black border border-zinc-700 text-zinc-100 placeholder:text-zinc-400" />
         <input type="file" (change)="onFileSelected($event)" class="block" />
         <button (click)="uploadToAzure()" [disabled]="!sasUrl || !selectedFile || uploading" class="px-4 py-2 bg-white text-black rounded">
           {{ uploading ? 'Uploading...' : 'Upload File' }}
@@ -29,19 +29,19 @@
         <p *ngIf="uploadMessage" class="text-sm">{{ uploadMessage }}</p>
       </div>
 
-      <div class="bg-zinc-900 p-4 rounded space-y-4">
+      <div class="bg-zinc-900 p-4 rounded space-y-4 text-zinc-100">
         <h2 class="text-xl">Profile Images</h2>
-        <input [(ngModel)]="draft.profileImageUrl" placeholder="Profile image URL" class="w-full p-2 bg-black border border-zinc-700" />
-        <input [(ngModel)]="draft.avatarImageUrl" placeholder="Avatar image URL" class="w-full p-2 bg-black border border-zinc-700" />
+        <input [(ngModel)]="draft.profileImageUrl" placeholder="Profile image URL" class="w-full p-2 bg-black border border-zinc-700 text-zinc-100 placeholder:text-zinc-400" />
+        <input [(ngModel)]="draft.avatarImageUrl" placeholder="Avatar image URL" class="w-full p-2 bg-black border border-zinc-700 text-zinc-100 placeholder:text-zinc-400" />
       </div>
 
-      <div class="bg-zinc-900 p-4 rounded space-y-4">
+      <div class="bg-zinc-900 p-4 rounded space-y-4 text-zinc-100">
         <h2 class="text-xl">Local fallback images</h2>
         <p class="text-sm">Browser-only stand-ins for the built-in photos on this device. Visitors see synced Instagram posts when the backend token is set, and the built-in photos otherwise.</p>
         <div *ngFor="let item of draft.portfolio; let i = index" class="grid md:grid-cols-3 gap-2 border border-zinc-700 p-3">
-          <input [(ngModel)]="item.imageUrl" placeholder="Image URL" class="p-2 bg-black border border-zinc-700" />
-          <input [(ngModel)]="item.title" placeholder="Title" class="p-2 bg-black border border-zinc-700" />
-          <input [(ngModel)]="item.caption" placeholder="Caption" class="p-2 bg-black border border-zinc-700" />
+          <input [(ngModel)]="item.imageUrl" placeholder="Image URL" class="p-2 bg-black border border-zinc-700 text-zinc-100 placeholder:text-zinc-400" />
+          <input [(ngModel)]="item.title" placeholder="Title" class="p-2 bg-black border border-zinc-700 text-zinc-100 placeholder:text-zinc-400" />
+          <input [(ngModel)]="item.caption" placeholder="Caption" class="p-2 bg-black border border-zinc-700 text-zinc-100 placeholder:text-zinc-400" />
           <button (click)="removeItem(i)" class="underline text-left">Remove</button>
         </div>
         <button (click)="addItem()" class="underline">+ Add portfolio image</button>

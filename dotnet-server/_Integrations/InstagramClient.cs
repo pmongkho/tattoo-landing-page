@@ -78,8 +78,9 @@ public class InstagramClient(HttpClient http, IOptions<InstagramOptions> options
         const string fields = "id,caption,alt_text,like_count,media_type,media_product_type,media_url,thumbnail_url,permalink,timestamp,children{id,media_type,media_url,thumbnail_url}";
         var result = new List<InstagramMedia>();
         string? after = null;
-        // Bounded pagination: synchronize up to 500 recent posts. Never follow a remote next URL.
-        for (var page = 0; page < 5; page++)
+        // Walk the media edge until it ends. Never follow a remote next URL.
+        // The cap only stops a cursor that never clears.
+        for (var page = 0; page < 50 && result.Count < 5000; page++)
         {
             // Facebook Login reads /{ig-user-id}/media on graph.facebook.com. Page tokens are not discovered via me/accounts.
             var path = facebook
@@ -135,15 +136,24 @@ public class InstagramClient(HttpClient http, IOptions<InstagramOptions> options
 
         void Add(JsonElement media, string caption, string altText, string permalink, DateTimeOffset published, int? likes, bool isReel = false)
         {
-            var url = Text(media, "media_url");
             var id = Text(media, "id");
-            if (string.IsNullOrEmpty(id) || !IsHttps(url)) return;
-            var thumbnail = Text(media, "thumbnail_url");
+            if (string.IsNullOrEmpty(id)) return;
+            var type = Text(media, "media_type");
+            var video = type == "VIDEO" || isReel;
+            var mediaUrl = IsHttps(Text(media, "media_url")) ? Text(media, "media_url") : null;
+            var thumbnail = IsHttps(Text(media, "thumbnail_url")) ? Text(media, "thumbnail_url") : null;
+            // Reels, especially boosted ones, often omit media_url and only send thumbnail_url.
+            if (video)
+            {
+                if (thumbnail is null && mediaUrl is null) return;
+            }
+            else if (mediaUrl is null)
+                return;
             var childAlt = Text(media, "alt_text");
-            result.Add(new InstagramMedia { Id = id, MediaUrl = url,
-                ThumbnailUrl = IsHttps(thumbnail) ? thumbnail : null,
+            result.Add(new InstagramMedia { Id = id, MediaUrl = mediaUrl ?? thumbnail!,
+                ThumbnailUrl = thumbnail,
                 IsReel = isReel, IsPortrait = PortraitClassifier.IsPortrait(caption, string.IsNullOrEmpty(childAlt) ? altText : childAlt),
-                LikeCount = likes, MediaType = Text(media, "media_type"), Caption = caption,
+                LikeCount = likes, MediaType = string.IsNullOrEmpty(type) ? "VIDEO" : type, Caption = caption,
                 Permalink = IsHttps(permalink) ? permalink : "", PublishedAt = published });
         }
     }
