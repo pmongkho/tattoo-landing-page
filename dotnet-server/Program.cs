@@ -89,19 +89,11 @@ builder.Services.PostConfigure<InstagramOptions>(instagram =>
         ? InstagramOptions.CurrentApiVersion
         : instagram.ApiVersion.Trim();
 });
-builder.Services.AddHttpClient<InstagramClient>(client =>
-{
-    client.BaseAddress = new Uri("https://graph.instagram.com/");
-    client.Timeout = TimeSpan.FromSeconds(30);
-})
+
 // Token refresh puts the secret in the query string. Do not follow redirects or log that URL.
-.ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
 builder.Logging.AddFilter("System.Net.Http.HttpClient.InstagramClient", LogLevel.Warning);
 builder.Services.AddSingleton(TimeProvider.System);
-builder.Services.AddScoped<InstagramTokenService>();
-builder.Services.AddScoped<InstagramSyncService>();
-builder.Services.AddScoped<HomepagePinService>();
-builder.Services.AddHostedService<InstagramSyncWorker>();
+
 
 builder.Services.AddControllers().AddJsonOptions(options =>
 {

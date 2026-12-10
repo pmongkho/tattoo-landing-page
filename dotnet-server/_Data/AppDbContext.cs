@@ -14,7 +14,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
     public DbSet<BookingDeposit> BookingDeposits => Set<BookingDeposit>();
     public DbSet<SquareWebhookEvent> SquareWebhookEvents => Set<SquareWebhookEvent>();
 
-    public DbSet<InstagramMedia> InstagramMedia => Set<InstagramMedia>();
     public DbSet<InstagramCredential> InstagramCredentials => Set<InstagramCredential>();
     public DbSet<InstagramProfile> InstagramProfiles => Set<InstagramProfile>();
     public DbSet<TattooPortfolioImage> TattooPortfolioImages => Set<TattooPortfolioImage>();
@@ -22,11 +21,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
-        builder.Entity<InstagramMedia>(entity =>
-        {
-            entity.Property(x => x.Id).HasMaxLength(100);
-            entity.Property(x => x.CoverContentType).HasMaxLength(40);
-        });
+
         builder.Entity<InstagramCredential>(entity =>
         {
             entity.Property(x => x.Id).ValueGeneratedNever();
