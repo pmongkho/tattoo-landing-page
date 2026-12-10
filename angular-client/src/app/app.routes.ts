@@ -12,7 +12,6 @@ import { adminGuard } from './core/auth.guard';
 export const appRoutes: Routes = [
   { path: '', component: LandingPageComponent },
   { path: 'phone', component: PhoneFormComponent },
-  { path: 'portfolio', component: TattooPortfolioComponent },
   { path: 'policy', component: BookingPolicyComponent },
   { path: 'faq', component: BookingPolicyComponent },
   { path: 'admin/login', component: AdminLoginComponent },
